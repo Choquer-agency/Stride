@@ -23,6 +23,7 @@ from app.routes.strength import router as strength_router
 from app.routes.voice import router as voice_router
 from app.agent_mcp import server as agent_mcp_server
 from app.agent_mcp_auth import AgentTokenMiddleware
+from app.agent_mcp_oauth import oauth_routes, provider
 from mcp.server.transport_security import TransportSecuritySettings
 from sqlalchemy import text
 from app.database import init_db, async_session, engine
@@ -89,6 +90,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.add_middleware(AgentTokenMiddleware)
+
+app.router.routes.extend(oauth_routes(provider))
 
 app.mount("/mcp", agent_mcp_server.streamable_http_app(
     streamable_http_path="/",
