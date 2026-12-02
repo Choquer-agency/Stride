@@ -95,6 +95,7 @@ struct RunView: View {
         .navigationBarTitleDisplayMode(.inline)
         .preferredColorScheme(.dark)
         .toolbar(.hidden, for: .navigationBar)
+        .modifier(PaceNudgeModifier(viewModel: viewModel))
     }
     
     private var runControls: some View {

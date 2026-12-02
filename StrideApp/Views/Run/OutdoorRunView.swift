@@ -46,6 +46,7 @@ struct OutdoorRunView: View {
                     .transition(.opacity)
             } else {
                 activeRunOverlay
+                    .modifier(PaceNudgeModifier(viewModel: viewModel))
                     .transition(.opacity)
             }
 
