@@ -133,6 +133,7 @@ struct SettingsSectionsView: View {
 
         // Voice Coaching Section
         VoiceCoachSettingsSection()
+        PaceNudgeSettingsSection()
 
         // Account Section
         Section {

@@ -211,6 +211,56 @@ class RunViewModel: ObservableObject {
     @Published var paceGraphPaces: [Double] = []          // raw sec/km window for the target-band graph
     @Published var splitFeedback: SplitFeedback? = nil
 
+    @Published private(set) var paceNudgeLevel = 0
+    @Published private(set) var paceNudgeTooFast = false
+    private var paceNudgeEngine = PaceNudgeEngine()
+    private var paceNudgeSampleDate: Date?
+
+    func dismissPaceNudge() {
+        paceNudgeEngine.dismiss()
+        paceNudgeLevel = 0
+    }
+
+    private func resetPaceNudge() {
+        paceNudgeEngine = PaceNudgeEngine()
+        paceNudgeSampleDate = nil
+        paceNudgeLevel = 0
+    }
+
+    private func updatePaceNudge(pace: Double, sample: RunSample) {
+        // Continuation packets can omit speed. The display timer expires stale data.
+        if dataProvider?.dataSourceType == "bluetooth_ftms", sample.speedMps == nil { return }
+        paceNudgeSampleDate = Date()
+        let preferences = PaceNudgePreferences.defaults
+        let treadmill = dataProvider?.dataSourceType == "bluetooth_ftms"
+        // Only fresh Bluetooth speed packets count; GPS uses the displayed smoothed pace.
+        let speed = treadmill ? (sample.speedMps ?? .nan) : (pace > 0 ? 1000 / pace : .nan)
+        let segment: IntervalSegment?
+        if isIntervalWorkout {
+            segment = currentIntervalSegment
+        } else if progressionSegments.indices.contains(progressionIndex) {
+            segment = progressionSegments[progressionIndex]
+        } else {
+            segment = nil
+        }
+        let allowed = isPlannedRun && plannedWorkoutType != .recovery &&
+            intervalPrescriptionWarning == nil && !(isIntervalWorkout && intervalComplete)
+        let target: ClosedRange<Double>?
+        if allowed, let min = targetPaceMinSec, let max = targetPaceMaxSec, min <= max {
+            target = min...max
+        } else {
+            target = nil
+        }
+        paceNudgeTooFast = target.map { pace < $0.lowerBound } ?? false
+        paceNudgeLevel = paceNudgeEngine.update(
+            time: elapsedTime, segmentID: "\(intervalIndex)-\(progressionIndex)", kind: segment?.kind,
+            target: target, pace: pace, speedMps: speed,
+            speedChangeTolerance: treadmill ? 0.05 : 0.04,
+            enabled: preferences.bool(forKey: PaceNudgePreferences.enabled),
+            gentleAfter: preferences.double(forKey: PaceNudgePreferences.gentle),
+            strongAfter: preferences.double(forKey: PaceNudgePreferences.strong))
+    }
+
     // MARK: - Planned Workout Target (optional, set when running a planned workout)
     @Published var plannedWorkoutTitle: String?
     private var plannedWorkoutDetails: String?
@@ -533,6 +583,9 @@ class RunViewModel: ObservableObject {
             }
             return
         }
+        if let sampleDate = paceNudgeSampleDate, Date().timeIntervalSince(sampleDate) > 5 {
+            resetPaceNudge()
+        }
         elapsedTime = Date().timeIntervalSince(start) - displayTimerPausedDuration
         updateIntervalEngine()
         publishLiveActivity()
@@ -542,6 +595,7 @@ class RunViewModel: ObservableObject {
 
     /// Load a planned workout's targets into the view model.
     func loadPlannedWorkout(_ workout: Workout) {
+        resetPaceNudge()
         isPlannedRun = true
         plannedWorkoutId = workout.id
         plannedWorkoutTitle = workout.title
@@ -662,6 +716,7 @@ class RunViewModel: ObservableObject {
 
     /// Reset all state for a new run.
     func reset() {
+        resetPaceNudge()
         finishLiveActivity()
         if let recoveryOwnerID { RunRecoveryStore.remove(ownerID: recoveryOwnerID) }
         recoveryOwnerID = nil
@@ -767,6 +822,7 @@ class RunViewModel: ObservableObject {
     /// Stops the data provider, timer, and voice coach without clearing state.
     /// Call this after buildRunResult() so the summary screen still has data.
     func stopRun() {
+        resetPaceNudge()
         finishLiveActivity()
         runFinishedAt = runFinishedAt ?? Date()
         runStopped = true
@@ -785,6 +841,7 @@ class RunViewModel: ObservableObject {
     func pauseRun() {
         guard !runStopped else { return }
         dataProvider?.pause()
+        resetPaceNudge()
         isPaused = true
         publishLiveActivity(force: true)
         displayTimerPauseStart = Date()
@@ -879,6 +936,7 @@ class RunViewModel: ObservableObject {
         } else {
             pace = fallback
         }
+        updatePaceNudge(pace: pace, sample: sample)
         if pace > 0 {
             currentPace = formatPace(secondsPerKm: pace)
 
@@ -1483,6 +1541,7 @@ class RunViewModel: ObservableObject {
     }
 
     private func applyIntervalPace(_ segment: IntervalSegment) {
+        resetPaceNudge()
         // Every phase owns its target, including warm-up, recovery and cool-down.
         let bounds = segment.paceBounds
         let usesEasyTarget: Bool
