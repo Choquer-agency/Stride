@@ -31,6 +31,7 @@ final class RunLog {
     var avgHeartRate: Int?
     var maxHeartRate: Int?
     var hrSamplesJSON: String?
+    var capturedMetricsJSON: String?
     var speedSamplesJSON: String?
     var inclineSamplesJSON: String?
     var cadenceSamplesJSON: String?

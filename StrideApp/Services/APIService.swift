@@ -1,4 +1,5 @@
 import Foundation
+import CoreFoundation
 
 // MARK: - API Configuration
 enum APIConfiguration {
@@ -2189,6 +2190,12 @@ struct AnyJSONValue: Codable {
         var c = encoder.singleValueContainer()
         switch unwrapped {
         case is NSNull: try c.encodeNil()
+        // JSONSerialization bridges 0/1 through NSNumber, which also casts to Bool.
+        // Test the CF type first so numeric timestamps, incline and step indices stay numbers.
+        case let v as NSNumber:
+            if CFGetTypeID(v) == CFBooleanGetTypeID() { try c.encode(v.boolValue) }
+            else if ["f", "d"].contains(String(cString: v.objCType)) { try c.encode(v.doubleValue) }
+            else { try c.encode(v.int64Value) }
         case let v as Bool: try c.encode(v)
         case let v as Int: try c.encode(v)
         case let v as Double: try c.encode(v)

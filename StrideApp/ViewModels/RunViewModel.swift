@@ -42,6 +42,7 @@ struct RunResult: Codable {
     var speedSamples: [RunSpeedSample] = []
     var inclineSamples: [RunInclineSample]? = nil
     var plannedWorkoutDetails: String? = nil
+    var capturedMetricsJSON: String? = nil
 
     // Pause tracking
     let totalPauseDurationSeconds: Double
@@ -352,6 +353,7 @@ class RunViewModel: ObservableObject {
     private var hrSamples: [(t: TimeInterval, bpm: Int)] = []
     private var speedSamples: [RunSpeedSample] = []
     private var inclineSamples: [RunInclineSample] = []
+    private var metricsCapture = RunMetricsCapture()
 
     /// Whether a data provider is already attached (guards double-attach on re-appear).
     var hasActiveProvider: Bool { dataProvider != nil }
@@ -440,7 +442,9 @@ class RunViewModel: ObservableObject {
         }
         if let bluetooth = provider as? BluetoothRunDataProvider {
             bluetooth.onTreadmillSample = { [weak self] sample in
-                guard let self, let percent = sample.inclinationPercent, percent.isFinite else { return }
+                guard let self, !self.isPaused, !self.runStopped else { return }
+                self.recordTreadmillMetrics(sample)
+                guard let percent = sample.inclinationPercent, percent.isFinite else { return }
                 if self.inclineSamples.last.map({ self.elapsedTime - $0.t >= 1 }) ?? true {
                     self.inclineSamples.append(RunInclineSample(t: self.elapsedTime, percent: percent))
                 }
@@ -470,6 +474,7 @@ class RunViewModel: ObservableObject {
         hrSamples = []
         speedSamples = []
         inclineSamples = []
+        metricsCapture = RunMetricsCapture()
         // HeartRateManager is @MainActor; RunViewModel is not — hop over.
         Task { @MainActor [weak self] in
             guard let self else { return }
@@ -655,6 +660,7 @@ class RunViewModel: ObservableObject {
             speedSamples: speedSamples,
             inclineSamples: inclineSamples.isEmpty ? nil : inclineSamples,
             plannedWorkoutDetails: plannedWorkoutDetails,
+            capturedMetricsJSON: metricsCapture.json(steps: capturedSteps()),
             totalPauseDurationSeconds: displayTimerPausedDuration,
             completedPauseDurations: completedPauseDurations
         )
@@ -687,6 +693,7 @@ class RunViewModel: ObservableObject {
         hrSamples = []
         speedSamples = []
         inclineSamples = []
+        metricsCapture = RunMetricsCapture()
         kilometerSplits = []
         paceGraphDataPoints = []
         paceGraphPaces = []
@@ -908,6 +915,12 @@ class RunViewModel: ObservableObject {
             reliable: pace.isFinite && pace > 0 && elapsedTime >= 12 &&
                 (paceZone == .noTarget || elapsedTime - candidateZoneSince >= 12)
         )
+
+        metricsCapture.record("distance_samples", t: elapsedTime, value: distance * 1000)
+        metricsCapture.record("pace_samples", t: elapsedTime, value: pace > 0 ? pace : nil)
+        metricsCapture.record("distance_pace_samples", t: elapsedTime, value: fallback > 0 ? fallback : nil)
+        metricsCapture.record("cadence_samples", t: elapsedTime, value: sample.cadenceSPM)
+        metricsCapture.record("power_samples", t: elapsedTime, value: sample.powerWatts)
 
         // 7. Kilometer Split Detection
         checkForKilometerSplit()
@@ -1404,6 +1417,9 @@ class RunViewModel: ObservableObject {
             if distance >= boundary { activeIndex = index + 1 }
         }
         guard activeIndex != progressionIndex else { return }
+        if intervalSegments.isEmpty {
+            metricsCapture.completedSteps.append(capturedStep(index: progressionIndex, ended: true))
+        }
         progressionIndex = activeIndex
         lastPacePhaseChangeTime = elapsedTime
         let segment = progressionSegments[activeIndex]
@@ -1460,10 +1476,91 @@ class RunViewModel: ObservableObject {
         }
     }
 
+    private func capturedStep(index: Int, ended: Bool) -> [String: Any] {
+        let steps = intervalSegments.isEmpty ? progressionSegments : intervalSegments
+        let step = steps[index]
+        let type: String
+        switch step.kind {
+        case .warmup: type = "warmup"
+        case .work: type = "rep"
+        case .float: type = "recovery"
+        case .cooldown: type = "cooldown"
+        }
+        var planned: [String: Any] = ["pace_description": step.paceText]
+        if let km = step.distanceKm { planned["distance_m"] = km * 1000 }
+        if let seconds = step.durationSec { planned["duration_s"] = seconds }
+        if let bounds = step.paceBounds {
+            planned["pace_min_sec_per_km"] = bounds.min
+            planned["pace_max_sec_per_km"] = bounds.max
+        }
+        var result: [String: Any] = ["step_index": index, "type": type, "planned": planned,
+                                      "status": ended ? "completed" : "partial"]
+        let activeIndex = intervalSegments.isEmpty ? progressionIndex : intervalIndex
+        if index == activeIndex {
+            result["start_time_s"] = metricsCapture.completedSteps.last?["end_time_s"] ?? 0.0
+            result["end_time_s"] = elapsedTime
+            result["start_distance_m"] = metricsCapture.completedSteps.last?["end_distance_m"] ?? 0.0
+            result["end_distance_m"] = distance * 1000
+        }
+        return result
+    }
+
+    private func capturedSteps() -> [[String: Any]] {
+        let prescription = intervalSegments.isEmpty ? progressionSegments : intervalSegments
+        guard !prescription.isEmpty else {
+            guard isPlannedRun else { return [] }
+            var planned: [String: Any] = [:]
+            if let km = targetDistanceKm { planned["distance_m"] = km * 1000 }
+            if let minutes = targetDurationMinutes { planned["duration_s"] = Double(minutes) * 60 }
+            if let low = basePaceMin { planned["pace_min_sec_per_km"] = low }
+            if let high = basePaceMax { planned["pace_max_sec_per_km"] = high }
+            if let text = plannedPaceDescription { planned["pace_description"] = text }
+            return [["step_index": 0, "type": "run", "planned": planned,
+                     "status": workoutCompleted ? "completed" : "partial",
+                     "start_time_s": 0.0, "end_time_s": elapsedTime,
+                     "start_distance_m": 0.0, "end_distance_m": distance * 1000]]
+        }
+        let activeIndex = intervalSegments.isEmpty ? progressionIndex : intervalIndex
+        var steps = metricsCapture.completedSteps
+        if !intervalComplete { steps.append(capturedStep(index: activeIndex, ended: false)) }
+        let next = intervalComplete ? prescription.count : activeIndex + 1
+        for index in next..<prescription.count {
+            var step = capturedStep(index: index, ended: false)
+            step["status"] = "not_started"
+            steps.append(step)
+        }
+        return steps
+    }
+
+    private func recordTreadmillMetrics(_ sample: ParsedTreadmillSample) {
+        let fields: [String: Double?] = [
+            "reported_speed_samples": sample.instantaneousSpeedKmh,
+            "reported_average_speed_samples": sample.averageSpeedKmh,
+            "distance_samples": sample.totalDistanceMeters,
+            "reported_pace_samples": sample.instantaneousPace,
+            "reported_average_pace_samples": sample.averagePace,
+            "reported_incline_samples": sample.inclinationPercent,
+            "ramp_angle_samples": sample.rampAngleDegrees,
+            "positive_elevation_gain_samples": sample.positiveElevationGain,
+            "negative_elevation_gain_samples": sample.negativeElevationGain,
+            "total_energy_samples": sample.totalEnergy.map(Double.init),
+            "energy_per_hour_samples": sample.energyPerHour.map(Double.init),
+            "energy_per_minute_samples": sample.energyPerMinute.map(Double.init),
+            "heart_rate_samples": sample.heartRate.map(Double.init),
+            "metabolic_equivalent_samples": sample.metabolicEquivalent,
+            "elapsed_time_samples": sample.elapsedTime.map(Double.init),
+            "remaining_time_samples": sample.remainingTime.map(Double.init)
+        ]
+        for (field, value) in fields {
+            metricsCapture.record("treadmill." + field, t: elapsedTime, value: value)
+        }
+    }
+
     private func advanceIntervalSegment() {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         IntervalCuePlayer.shared.completed()
         lastCountdownTick = -1
+        metricsCapture.completedSteps.append(capturedStep(index: intervalIndex, ended: true))
         segmentStartTime = elapsedTime
         segmentStartDistance = distance
         intervalPhaseDistanceDone = 0

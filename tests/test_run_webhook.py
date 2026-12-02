@@ -211,6 +211,34 @@ class RunSyncTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("metrics_json", update_sql)
         self.assertNotIn("distance_km =", update_sql)
 
+    async def test_empty_metrics_retry_does_not_erase_stored_streams(self):
+        for empty in (None, {}, {"treadmill": {"speed_samples": None}, "segments": []}):
+            with self.subTest(metrics=empty):
+                request, run_id = self.payload(metrics_json=empty)
+                db = SimpleNamespace(execute=AsyncMock(side_effect=[FakeResult(None), FakeResult(run_id)]),
+                                     scalar=AsyncMock(), info={})
+                with patch.object(runs, "queue_run_webhook"), patch.object(runs.analytics, "capture"):
+                    await runs.sync_runs(request, SimpleNamespace(id=uuid.uuid4()), db)
+                statement = db.execute.await_args_list[1].args[0]
+                self.assertNotIn("metrics_json =", str(statement))
+                self.assertNotIn("metrics_json=", str(statement))
+
+    async def test_partial_metrics_retry_merges_nested_treadmill_streams(self):
+        request, run_id = self.payload(metrics_json={"treadmill": {"incline_samples": [{"t": 0, "percent": 1}]}},
+                                       km_splits_json='[{"kilometer":1,"time":"5:00"}]')
+        db = SimpleNamespace(execute=AsyncMock(side_effect=[FakeResult(None), FakeResult(run_id)]),
+                             scalar=AsyncMock(), info={})
+        with patch.object(runs, "queue_run_webhook"), patch.object(runs.analytics, "capture"):
+            await runs.sync_runs(request, SimpleNamespace(id=uuid.uuid4()), db)
+        statement = db.execute.await_args_list[1].args[0]
+        sql = str(statement)
+        self.assertIn("jsonb_typeof", sql)
+        self.assertIn("jsonb_build_object", sql)
+        self.assertIn("||", sql)
+        # Legacy split retries must not replace observed planned steps with inferred laps.
+        incoming = db.execute.await_args_list[0].args[0].compile().params["metrics_json"]
+        self.assertNotIn("segments", incoming)
+
 
 class MigrationTests(unittest.IsolatedAsyncioTestCase):
     async def test_versioned_migration_only_adds_optional_columns(self):

@@ -10,6 +10,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from sqlalchemy import text
 
+from app.services.run_metrics import normalize_metrics, select_streams, step_summary
 from app.database import engine
 from app.services.agent_plan_edit import replace_in_active_plan, update_active_plan
 from app.services.run_webhook import deliver_run_webhook, _route_summary
@@ -101,8 +102,6 @@ def _samples(raw: str | None, max_samples: int, full_fidelity: bool) -> dict:
         return {"hr_samples": [], "hr_samples_error": "Invalid stored HR JSON"}
     if not isinstance(samples, list):
         return {"hr_samples": [], "hr_samples_error": "Invalid stored HR format"}
-    if len(samples) > 50_000:
-        raise ValueError("Stored HR series exceeds the 50000 sample safety limit")
     if full_fidelity or len(samples) <= max_samples:
         selected = samples
     else:
@@ -224,11 +223,15 @@ async def list_runs(limit: int = 30, athlete_email: str = "", from_date: str = "
 
 @server.tool()
 async def get_run(run_id: str, athlete_email: str = "", max_hr_samples: int = 200,
-                  full_fidelity: bool = False) -> str:
+                  full_fidelity: bool = False, streams: list[str] | None = None) -> str:
     """Read one run by ID with km splits, HR samples, shoe, notes, and matched
     workout, elevation gain/loss, route summary, treadmill speed and incline,
-    cadence, power, and weather. Defaults to 200 evenly spaced HR and elevation
-    samples. Set full_fidelity=true for every stored sample and GPS point."""
+    cadence, power, observed step boundaries and planned-vs-actual step_summary.
+    Defaults to at most max_hr_samples (200) points per stream, including GPS.
+    full_fidelity=true returns every stored metric sample. Optional streams selects
+    keys such as pace_samples, hr_samples, route_points, or treadmill.distance_samples.
+    Segments and step summaries are always returned. Deviation pace is signed seconds
+    per km outside the target range (negative is faster, zero is within range)."""
     if not 2 <= max_hr_samples <= 5000:
         raise ValueError("max_hr_samples must be between 2 and 5000")
     async with engine.connect() as conn:
@@ -243,22 +246,25 @@ async def get_run(run_id: str, athlete_email: str = "", max_hr_samples: int = 20
     row = rows[0]
     raw_hr = row.pop("hr_samples_json", None)
     raw_splits = row.pop("km_splits_json", None)
-    metrics = row.pop("metrics_json", None) or {}
-    route = metrics.pop("route_points", None)
-    row["route_summary"] = _route_summary(route)
-    if full_fidelity:
-        row["route_points"] = route
-    profile = metrics.get("elevation_profile")
-    if isinstance(profile, list) and not full_fidelity and len(profile) > max_hr_samples:
-        metrics["elevation_profile"] = [profile[round(i * (len(profile) - 1) / (max_hr_samples - 1))]
-                                        for i in range(max_hr_samples)]
+    metrics = normalize_metrics(row.pop("metrics_json", None), raw_hr, raw_splits,
+                                row.get("distance_km"), row.get("duration_seconds"))
+    row["route_summary"] = _route_summary(metrics.get("route_points"))
+    complete_hr = metrics.get("hr_samples")
+    row["segments"] = metrics.get("segments", [])
+    row["step_summary"] = step_summary(metrics)
+    metrics, counts = select_streams(metrics, max_hr_samples, full_fidelity, streams)
+    row["stream_sample_counts"] = counts
+    # Preserve the existing top-level route_points response as well as the metric stream.
+    if "route_points" in metrics:
+        row["route_points"] = metrics["route_points"]
     row["metrics"] = metrics
     try:
         row["km_splits"] = json.loads(raw_splits) if raw_splits else []
     except ValueError:
         row["km_splits"] = []
         row["km_splits_error"] = "Invalid stored split JSON"
-    row.update(_samples(raw_hr, max_hr_samples, full_fidelity))
+    row.update(_samples(json.dumps(complete_hr) if complete_hr is not None else raw_hr,
+                        max_hr_samples, full_fidelity))
     return _dump(row)
 
 

@@ -667,6 +667,7 @@ struct RunTabContainer: View {
            let encoded = try? JSONEncoder().encode(incline) {
             runLog.inclineSamplesJSON = String(data: encoded, encoding: .utf8)
         }
+        runLog.capturedMetricsJSON = result.capturedMetricsJSON
         let review = coachNotes?.trimmingCharacters(in: .whitespacesAndNewlines)
         runLog.coachNotes = review?.isEmpty == false ? review : nil
         runLog.id = result.sessionID
