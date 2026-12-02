@@ -83,7 +83,7 @@ struct RunSyncPayload: Codable {
     let kmSplitsJson: String?
     let elevationGainM: Double?
     let elevationLossM: Double?
-    let metricsJson: RunSyncMetrics?
+    let metricsJson: AnyJSONDict?
     let metricsBackfillOnly: Bool
     let feedbackRating: Int?
     let notes: String?
@@ -151,5 +151,33 @@ struct RunBatchSyncResponse: Codable {
         alreadyExisted = try container.decode(Int.self, forKey: .alreadyExisted)
         metricsStored = (try? container.decode(Bool.self, forKey: .metricsStored)) ?? false
         newlyUnlocked = (try? container.decode([NewlyUnlockedAchievement].self, forKey: .newlyUnlocked)) ?? []
+    }
+}
+
+/// Run-relative samples, capped independently at one reading per second per field.
+/// The JSON snapshot also survives recovery and SwiftData history without new required fields.
+struct RunMetricsCapture {
+    private(set) var streams: [String: [[String: Double]]] = [:]
+    var completedSteps: [[String: Any]] = []
+
+    mutating func record(_ field: String, t: Double, value: Double?) {
+        guard t.isFinite, t >= 0, let value, value.isFinite else { return }
+        if let last = streams[field]?.last?["t"], t - last < 1 { return }
+        streams[field, default: []].append(["t": t, "value": value])
+    }
+
+    func json(steps: [[String: Any]]) -> String? {
+        var metrics: [String: Any] = ["schema_version": 2, "segments": steps]
+        var treadmill: [String: Any] = [:]
+        for (key, samples) in streams {
+            if key.hasPrefix("treadmill.") {
+                treadmill[String(key.dropFirst("treadmill.".count))] = samples
+            } else {
+                metrics[key] = samples
+            }
+        }
+        if !treadmill.isEmpty { metrics["treadmill"] = treadmill }
+        guard let data = try? JSONSerialization.data(withJSONObject: metrics) else { return nil }
+        return String(data: data, encoding: .utf8)
     }
 }

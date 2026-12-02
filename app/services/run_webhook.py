@@ -1,7 +1,6 @@
 """Per-athlete run webhooks queued only after a successful database commit."""
 
 import asyncio
-import copy
 import hashlib
 import ipaddress
 import json
@@ -15,6 +14,7 @@ import httpx
 from sqlalchemy import event, select, update
 from sqlalchemy.orm import Session
 
+from app.services.run_metrics import normalize_metrics, step_summary
 from app.database import async_session
 from app.models.run import Run
 from app.models.user import User
@@ -113,13 +113,19 @@ def _encoded(payload: dict) -> bytes:
 
 
 def build_payload(run: Run, user: User, event_name: str) -> dict:
-    metrics = copy.deepcopy(run.metrics_json or {})
+    metrics = normalize_metrics(run.metrics_json, run.hr_samples_json, run.km_splits_json,
+                                run.distance_km, run.duration_seconds)
     route = metrics.get("route_points")
     data = {
+        "segments": metrics.get("segments", []),
+        "step_summary": step_summary(metrics),
+        "full_streams": {"run_id": str(run.id), "api": f"/api/runs/{run.id}",
+                         "mcp_tool": "get_run", "arguments": {"run_id": str(run.id),
+                         "athlete_email": user.email, "full_fidelity": True}},
         "splits": metrics.get("splits") or _parse_list(run.km_splits_json),
         "treadmill": metrics.get("treadmill"),
         "elevation_profile": metrics.get("elevation_profile"),
-        "hr_samples": _hr_every_five_seconds(run.hr_samples_json),
+        "hr_samples": _hr_every_five_seconds(json.dumps(metrics.get("hr_samples", []))),
         "cadence_samples": metrics.get("cadence_samples"),
         "power_samples": metrics.get("power_samples"),
         "weather": metrics.get("weather"),
@@ -154,7 +160,7 @@ def build_payload(run: Run, user: User, event_name: str) -> dict:
               (data, "cadence_samples"), (data, "power_samples")]
     treadmill = data.get("treadmill")
     if isinstance(treadmill, dict):
-        arrays += [(treadmill, "speed_samples"), (treadmill, "incline_samples")]
+        arrays += [(treadmill, key) for key, value in treadmill.items() if isinstance(value, list)]
     while len(_encoded(payload)) > PAYLOAD_LIMIT:
         candidates = [(len(_encoded(parent[key])), parent, key) for parent, key in arrays
                       if isinstance(parent.get(key), list) and len(parent[key]) > 1]

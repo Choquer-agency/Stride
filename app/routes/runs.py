@@ -1,8 +1,9 @@
 from datetime import datetime, timezone
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select, func, or_, update
-from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy import select, func, or_, update, cast, case
+from sqlalchemy.dialects.postgresql import JSONB, insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -22,6 +23,7 @@ from app.services import analytics
 from app.services.social_service import log_activity
 from app.services.shoe_service import add_mileage as shoe_add_mileage
 from app.services.run_webhook import queue_run_webhook
+from app.services.run_metrics import normalize_metrics, nonempty_metrics
 
 router = APIRouter(prefix="/api/runs", tags=["runs"])
 
@@ -45,6 +47,14 @@ async def sync_runs(
 
         values = run_payload.model_dump(exclude_unset=True)
         values.pop("metrics_backfill_only", None)
+        # Missing/null/empty metrics from old clients must never erase richer history.
+        incoming_metrics = normalize_metrics(nonempty_metrics(values.get("metrics_json")),
+                                             values.get("hr_samples_json"), values.get("km_splits_json"),
+                                             infer_laps=False)
+        if incoming_metrics:
+            values["metrics_json"] = incoming_metrics
+        else:
+            values.pop("metrics_json", None)
         values.update(user_id=current_user.id, is_leaderboard_eligible=is_eligible, synced_at=now)
         inserted = (await db.execute(
             pg_insert(Run).values(**values).on_conflict_do_nothing(index_elements=["id"]).returning(Run.id)
@@ -58,6 +68,22 @@ async def sync_runs(
                 changes = {key: value for key, value in changes.items()
                            if key in {"metrics_json", "elevation_gain_m", "elevation_loss_m",
                                       "hr_samples_json", "km_splits_json"}}
+            if "metrics_json" in changes:
+                incoming = changes["metrics_json"]
+                # Preserve existing streams on partial uploads, including nested FTMS data.
+                existing_metrics = case(
+                    (func.jsonb_typeof(Run.metrics_json) == "object", Run.metrics_json),
+                    else_=cast({}, JSONB),
+                )
+                merged = existing_metrics.op("||")(cast(incoming, JSONB))
+                if isinstance(incoming.get("treadmill"), dict):
+                    existing_treadmill = case(
+                        (func.jsonb_typeof(Run.metrics_json["treadmill"]) == "object", Run.metrics_json["treadmill"]),
+                        else_=cast({}, JSONB),
+                    )
+                    treadmill = existing_treadmill.op("||")(cast(incoming["treadmill"], JSONB))
+                    merged = merged.op("||")(func.jsonb_build_object("treadmill", treadmill))
+                changes["metrics_json"] = merged
             updated = None
             if changes:
                 changed = or_(*(getattr(Run, key).is_distinct_from(value)
@@ -159,4 +185,22 @@ async def get_runs(
 
     result = await db.execute(query)
     runs = result.scalars().all()
-    return [RunResponse.model_validate(r) for r in runs]
+    return [_run_response(run) for run in runs]
+
+
+def _run_response(run):
+    response = RunResponse.model_validate(run)
+    response.metrics_json = normalize_metrics(run.metrics_json, run.hr_samples_json, run.km_splits_json,
+                                              run.distance_km, run.duration_seconds)
+    return response
+
+
+@router.get("/{run_id}", response_model=RunResponse)
+async def get_run(run_id: UUID,
+                  current_user: User = Depends(get_current_user),
+                  db: AsyncSession = Depends(get_db)):
+    """Full stored streams and observed workout segments for the owning athlete."""
+    run = await db.scalar(select(Run).where(Run.id == run_id, Run.user_id == current_user.id))
+    if run is None:
+        raise HTTPException(status_code=404, detail="Run not found")
+    return _run_response(run)

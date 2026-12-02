@@ -40,7 +40,7 @@ class RunSyncService {
             do {
                 let context = ModelContext(container)
                 let owner = AuthService.shared.currentUserID ?? "unknown"
-                let backfillKey = "run_metrics_backfilled_ids_\(owner)"
+                let backfillKey = "run_metrics_v2_backfilled_ids_\(owner)"
                 var backfilled = Set(UserDefaults.standard.stringArray(forKey: backfillKey) ?? [])
                 let allRuns = try context.fetch(FetchDescriptor<RunLog>())
                 let unsyncedRuns = allRuns.filter { run in
@@ -49,7 +49,7 @@ class RunSyncService {
                     let hasRichData = run.routeJSON != nil || run.elevationGainMeters != nil
                         || run.elevationLossMeters != nil || run.speedSamplesJSON != nil
                         || run.inclineSamplesJSON != nil || run.cadenceSamplesJSON != nil
-                        || run.powerSamplesJSON != nil || run.weatherJSON != nil
+                        || run.powerSamplesJSON != nil || run.weatherJSON != nil || run.capturedMetricsJSON != nil
                     return hasRichData && !backfilled.contains(run.id.uuidString)
                 }
 
@@ -150,7 +150,7 @@ class RunSyncService {
         return try? JSONDecoder().decode(type, from: data)
     }
 
-    private func buildMetrics(for run: RunLog) -> RunSyncMetrics {
+    private func buildMetrics(for run: RunLog) -> AnyJSONDict {
         let route = decodeJSON(run.routeJSON, as: [RoutePoint].self)
         let speed = decodeJSON(run.speedSamplesJSON, as: [RunSpeedSample].self)
         let incline = decodeJSON(run.inclineSamplesJSON, as: [RunInclineSample].self)
@@ -178,7 +178,7 @@ class RunSyncService {
                 elevationGainM: gain, elevationLossM: loss, elevationM: segment.last?.altitude
             )
         }
-        return RunSyncMetrics(
+        let legacy = RunSyncMetrics(
             routePoints: route,
             elevationProfile: route?.map { RunElevationSample(t: $0.timestamp, elevationM: $0.altitude) },
             treadmill: treadmill,
@@ -197,6 +197,23 @@ class RunSyncService {
             plannedDurationMinutes: run.plannedDurationMinutes,
             plannedPaceDescription: run.plannedPaceDescription
         )
+        var metrics = (try? JSONEncoder().encode(legacy)).flatMap {
+            try? JSONSerialization.jsonObject(with: $0) as? [String: Any]
+        } ?? [:]
+        // Upload speed for outdoor runs too; previously only treadmill speed was sent.
+        if let speed { metrics["speed_samples"] = speed.map { ["t": $0.t, "kmh": $0.kmh] } }
+        metrics["hr_samples"] = run.decodedHRSamples.map { ["t": $0.t, "bpm": Double($0.bpm)] }
+        if let raw = run.capturedMetricsJSON?.data(using: .utf8),
+           let captured = try? JSONSerialization.jsonObject(with: raw) as? [String: Any] {
+            for (key, value) in captured {
+                if key == "treadmill", let extra = value as? [String: Any] {
+                    var treadmill = metrics[key] as? [String: Any] ?? [:]
+                    treadmill.merge(extra) { _, new in new }
+                    metrics[key] = treadmill
+                } else { metrics[key] = value }
+            }
+        }
+        return AnyJSONDict(raw: metrics)
     }
 
     // MARK: - Network

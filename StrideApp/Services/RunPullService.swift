@@ -151,8 +151,9 @@ final class RunPullService {
                 weekNumber: run.weekNumber
             )
             if let metrics = run.metricsJson?.raw {
+                log.capturedMetricsJSON = jsonString(metrics)
                 let treadmill = metrics["treadmill"] as? [String: Any]
-                log.speedSamplesJSON = jsonString(treadmill?["speed_samples"])
+                log.speedSamplesJSON = jsonString(metrics["speed_samples"] ?? treadmill?["speed_samples"])
                 log.inclineSamplesJSON = jsonString(treadmill?["incline_samples"])
                 log.cadenceSamplesJSON = jsonString(metrics["cadence_samples"])
                 log.powerSamplesJSON = jsonString(metrics["power_samples"])
