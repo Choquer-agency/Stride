@@ -10,6 +10,9 @@ class RunSyncService {
 
     private var isSyncing = false
     private var modelContainer: ModelContainer?
+    private var retryTask: Task<Void, Never>?
+    private var retryAttempt = 0
+    private let retryDelays: [Duration] = [.seconds(15), .seconds(60), .seconds(180)]
 
     private var baseURL: String { APIConfiguration.serverURL }
 
@@ -36,12 +39,23 @@ class RunSyncService {
 
             do {
                 let context = ModelContext(container)
-                let predicate = #Predicate<RunLog> { $0.syncedToServer == false }
-                let descriptor = FetchDescriptor<RunLog>(predicate: predicate)
-                let unsyncedRuns = try context.fetch(descriptor)
+                let owner = AuthService.shared.currentUserID ?? "unknown"
+                let backfillKey = "run_metrics_v2_backfilled_ids_\(owner)"
+                var backfilled = Set(UserDefaults.standard.stringArray(forKey: backfillKey) ?? [])
+                let allRuns = try context.fetch(FetchDescriptor<RunLog>())
+                let unsyncedRuns = allRuns.filter { run in
+                    if run.originatedFromServer { return false }
+                    if !run.syncedToServer { return true }
+                    let hasRichData = run.routeJSON != nil || run.elevationGainMeters != nil
+                        || run.elevationLossMeters != nil || run.speedSamplesJSON != nil
+                        || run.inclineSamplesJSON != nil || run.cadenceSamplesJSON != nil
+                        || run.powerSamplesJSON != nil || run.weatherJSON != nil || run.capturedMetricsJSON != nil
+                    return hasRichData && !backfilled.contains(run.id.uuidString)
+                }
 
                 guard !unsyncedRuns.isEmpty else {
                     syncLog.info("No unsynced runs to upload")
+                    clearRetry()
                     return
                 }
 
@@ -58,6 +72,10 @@ class RunSyncService {
                         durationSeconds: run.durationSeconds,
                         avgPaceSecPerKm: run.avgPaceSecPerKm,
                         kmSplitsJson: run.kmSplitsJSON,
+                        elevationGainM: run.elevationGainMeters,
+                        elevationLossM: run.elevationLossMeters,
+                        metricsJson: buildMetrics(for: run),
+                        metricsBackfillOnly: run.syncedToServer,
                         feedbackRating: run.feedbackRating,
                         notes: run.notes,
                         plannedWorkoutTitle: run.plannedWorkoutTitle,
@@ -83,13 +101,119 @@ class RunSyncService {
                 // Mark all as synced
                 for run in unsyncedRuns {
                     run.syncedToServer = true
+                    if response.metricsStored { backfilled.insert(run.id.uuidString) }
                 }
                 try context.save()
+                if response.metricsStored {
+                    UserDefaults.standard.set(Array(backfilled), forKey: backfillKey)
+                }
+                clearRetry()
 
             } catch {
                 syncLog.error("Run sync failed: \(error.localizedDescription)")
+                if shouldRetry(error) { scheduleRetry() }
             }
         }
+    }
+
+    private func shouldRetry(_ error: Error) -> Bool {
+        if let syncError = error as? RunSyncError {
+            switch syncError {
+            case .unauthorized: return false
+            case .httpError(let status): return status == 429 || status >= 500
+            case .invalidResponse: return true
+            }
+        }
+        return error is URLError
+    }
+
+    private func scheduleRetry() {
+        guard retryTask == nil, retryAttempt < retryDelays.count else { return }
+        let delay = retryDelays[retryAttempt]
+        retryAttempt += 1
+        retryTask = Task { [weak self] in
+            do { try await Task.sleep(for: delay) } catch { return }
+            guard !Task.isCancelled else { return }
+            self?.retryTask = nil
+            self?.syncPendingRuns()
+        }
+    }
+
+    private func clearRetry() {
+        retryTask?.cancel()
+        retryTask = nil
+        retryAttempt = 0
+    }
+
+    private func decodeJSON<T: Decodable>(_ raw: String?, as type: T.Type) -> T? {
+        guard let raw, let data = raw.data(using: .utf8) else { return nil }
+        return try? JSONDecoder().decode(type, from: data)
+    }
+
+    private func buildMetrics(for run: RunLog) -> AnyJSONDict {
+        let route = decodeJSON(run.routeJSON, as: [RoutePoint].self)
+        let speed = decodeJSON(run.speedSamplesJSON, as: [RunSpeedSample].self)
+        let incline = decodeJSON(run.inclineSamplesJSON, as: [RunInclineSample].self)
+        let treadmill: RunTreadmillMetrics? = run.dataSource == "bluetooth_ftms"
+            ? RunTreadmillMetrics(device: run.treadmillBrand, speedSamples: speed, inclineSamples: incline)
+            : nil
+        let sortedSplits = run.decodedKmSplits.sorted { $0.kilometer < $1.kilometer }
+        let enriched = sortedSplits.map { split -> RunMetricSplit in
+            let end = RunHistoryMetrics.elapsedSeconds(split.time)
+            let start: Double? = split.kilometer == 1 ? 0 : sortedSplits.first {
+                $0.kilometer == split.kilometer - 1
+            }.flatMap { RunHistoryMetrics.elapsedSeconds($0.time) }
+            let segment: [RoutePoint] = {
+                guard let route, let start, let end else { return [] }
+                return route.filter { $0.timestamp >= start && $0.timestamp <= end }
+            }()
+            let pairs = zip(segment, segment.dropFirst())
+            let gain = segment.count > 1 ? pairs.reduce(0.0) { $0 + max(0, $1.1.altitude - $1.0.altitude) } : nil
+            let loss = segment.count > 1 ? zip(segment, segment.dropFirst()).reduce(0.0) {
+                $0 + max(0, $1.0.altitude - $1.1.altitude)
+            } : nil
+            return RunMetricSplit(
+                kilometer: split.kilometer, pace: split.pace, time: split.time,
+                hr: RunHistoryMetrics.splitHeartRate(split, allSplits: sortedSplits, samples: run.decodedHRSamples),
+                elevationGainM: gain, elevationLossM: loss, elevationM: segment.last?.altitude
+            )
+        }
+        let legacy = RunSyncMetrics(
+            routePoints: route,
+            elevationProfile: route?.map { RunElevationSample(t: $0.timestamp, elevationM: $0.altitude) },
+            treadmill: treadmill,
+            splits: enriched.isEmpty ? nil : enriched,
+            cadenceSamples: decodeJSON(run.cadenceSamplesJSON, as: [RunNumericSample].self),
+            powerSamples: decodeJSON(run.powerSamplesJSON, as: [RunNumericSample].self),
+            weather: run.weatherJSON.flatMap { raw in
+                guard let data = raw.data(using: .utf8),
+                      let value = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+                else { return nil }
+                return AnyJSONDict(raw: value)
+            },
+            coachNotes: run.coachNotes,
+            shoeName: run.shoeName,
+            plannedWorkoutId: run.plannedWorkoutId?.uuidString,
+            plannedDurationMinutes: run.plannedDurationMinutes,
+            plannedPaceDescription: run.plannedPaceDescription
+        )
+        var metrics = (try? JSONEncoder().encode(legacy)).flatMap {
+            try? JSONSerialization.jsonObject(with: $0) as? [String: Any]
+        } ?? [:]
+        // Upload speed for outdoor runs too; previously only treadmill speed was sent.
+        if let speed { metrics["speed_samples"] = speed.map { ["t": $0.t, "kmh": $0.kmh] } }
+        metrics["hr_samples"] = run.decodedHRSamples.map { ["t": $0.t, "bpm": Double($0.bpm)] }
+        if let raw = run.capturedMetricsJSON?.data(using: .utf8),
+           let captured = try? JSONSerialization.jsonObject(with: raw) as? [String: Any] {
+            for (key, value) in captured {
+                if key == "treadmill", let extra = value as? [String: Any] {
+                    var treadmill = metrics[key] as? [String: Any] ?? [:]
+                    treadmill.merge(extra) { _, new in new }
+                    metrics[key] = treadmill
+                } else { metrics[key] = value }
+            }
+        }
+        return AnyJSONDict(raw: metrics)
     }
 
     // MARK: - Network

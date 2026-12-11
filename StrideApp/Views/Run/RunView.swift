@@ -6,7 +6,6 @@ struct RunView: View {
     var onFinishRun: () -> Void
     var onOpenApp: () -> Void = {}
 
-    @State private var showFinishConfirmation = false
     @State private var splitDismissOffset: CGFloat = 0
 
     /// Work phases retain their red cue; pausing also shows a dedicated red screen.
@@ -20,11 +19,11 @@ struct RunView: View {
     /// Verdict-pill accent for the live pace (fill on white screens, text on red)
     private var intervalPillTextColor: Color {
         switch viewModel.paceZone {
-        case .onPace, .slightlyFast: return Color(red: 0.05, green: 0.42, blue: 0.18)
-        case .slightlySlow: return Color(red: 0.55, green: 0.28, blue: 0)
-        case .tooSlow: return .black
-        case .tooFast: return Color(red: 0.05, green: 0.25, blue: 0.65)
-        case .noTarget: return Color(white: 0.3)
+        case .onPace, .slightlyFast: return .green
+        case .slightlySlow: return .orange
+        case .tooSlow: return isWorkPhase ? .black : Color.stridePrimary
+        case .tooFast: return .blue
+        case .noTarget: return .gray
         }
     }
 
@@ -33,7 +32,7 @@ struct RunView: View {
     private var backdropColor: Color {
         viewModel.isPaused || (viewModel.isIntervalWorkout && isWorkPhase) ? Color.stridePrimary : Color.white
     }
-    private var intervalFgSoft: Color { isWorkPhase ? .white.opacity(0.9) : .black.opacity(0.62) }
+    private var intervalFgSoft: Color { isWorkPhase ? .white.opacity(0.8) : .secondary }
 
     var body: some View {
         GeometryReader { viewport in
@@ -90,14 +89,7 @@ struct RunView: View {
         .preferredColorScheme(.light)
         .environment(\.colorScheme, .light)
         .toolbar(.hidden, for: .navigationBar)
-        .alert("End Run?", isPresented: $showFinishConfirmation) {
-            Button("Cancel", role: .cancel) { }
-            Button("End Run", role: .destructive) {
-                onFinishRun()
-            }
-        } message: {
-            Text("End your current run and review your results.")
-        }
+        .modifier(PaceNudgeModifier(viewModel: viewModel))
     }
     
     private var runControls: some View {
@@ -108,7 +100,7 @@ struct RunView: View {
                         controlLabel("Resume", foreground: .stridePrimary, background: .white)
                     }
                     HoldToEndRunButton(foreground: .white, background: .strideBrandBlack) {
-                        showFinishConfirmation = true
+                        onFinishRun()
                     }
                 }
             } else {
@@ -137,69 +129,175 @@ struct RunView: View {
     }
 
     private var indoorContent: some View {
-            ScrollView {
-                VStack(spacing: 0) {
-                    // Original white treadmill layout with a labeled pace corridor.
-                    VStack(spacing: 0) {
-                        // Header: time + flag only
-                        headerRow
-                            .padding(.top, 24)
-                            .padding(.bottom, 10)
-
-                        // Treadmill data-flow status — surfaces "connected but
-                        // silent" instead of letting a run record zeros for 40 min
-                        // (suppressed in --runview-demo screenshots)
-                        if !ProcessInfo.processInfo.arguments.contains("--runview-demo") {
-                            TreadmillDataStatusBanner(bluetoothManager: bluetoothManager)
-                                .padding(.bottom, 10)
-                        }
-
-                        // ── Pace story: hero number + verdict pill + corridor ──
-                        // (the corridor's labeled edges ARE the target — no
-                        // redundant "Target: 6:00-6:30" text row)
-                        if let prescription = viewModel.intervalPrescriptionWarning {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("Interval guidance unavailable").font(.headline)
-                                Text("This workout could not be read automatically. Follow the prescription below.")
-                                Text(prescription)
-                            }
-                            .font(.subheadline)
-                            .padding()
-                            .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
-                        }
-
-                        paceBlock(size: 108)
-                            .padding(.bottom, 2)
-
-                        PaceBandGraphView(
-                            paces: viewModel.paceGraphPaces,
-                            targetMinSec: viewModel.targetPaceMinSec,
-                            targetMaxSec: viewModel.targetPaceMaxSec,
-                            heartRates: viewModel.paceGraphHeartRates,
-                            distances: viewModel.paceGraphDistances,
-                            targetHeartRateRange: currentHeartRateTarget
-                        )
-                        .padding(.bottom, 26)
-
-                        // ── Journey: distance as progress, not arithmetic ──
-                        distanceProgress
-                            .padding(.bottom, 10)
-
-                        // Heart rate: live bpm when available, else target band
-                        heartRateLine
-                            .padding(.bottom, 30)
-
-                        // ── Below the fold ──
-                        kilometerSplitsTable
-                            .padding(.bottom, 24)
-
-                        metricsRow
-                            .padding(.bottom, 24) // Extra space for Pause/End buttons
-                    }
+        GeometryReader { geometry in
+            VStack(spacing: 0) {
+                HStack(alignment: .bottom) {
+                    Button(action: onOpenApp) {
+                        Image("StrideLogo").resizable().scaledToFit().frame(height: 25)
+                    }.buttonStyle(.plain).accessibilityLabel("Open Stride app")
+                    Spacer()
+                    Text(indoorWorkoutTitle)
+                        .font(.barlowCondensed(size: 16, weight: .semibold))
+                        .multilineTextAlignment(.trailing)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: 180, alignment: .trailing)
+                }
+                Text(formatTime(viewModel.elapsedTime))
+                    .font(.barlowCondensed(size: 31)).monospacedDigit()
                     .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 24)
+                    .padding(.top, 20)
+
+                if !ProcessInfo.processInfo.arguments.contains("--runview-demo") {
+                    TreadmillDataStatusBanner(bluetoothManager: bluetoothManager)
+                        .padding(.top, 8)
+                }
+
+                Spacer(minLength: 10)
+                Text("CURRENT PACE /KM")
+                    .font(.runEyebrow(14)).tracking(1.0).foregroundStyle(.black.opacity(0.78))
+                Text(viewModel.currentPace)
+                    .font(.barlowCondensed(size: min(135, geometry.size.height * 0.17)))
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                    .contentTransition(.numericText())
+                    .padding(.top, -8)
+
+                indoorTargetRow.padding(.bottom, 8)
+
+                if let strideCue = indoorStrideCue {
+                    Text(strideCue)
+                        .font(.inter(size: 20, weight: .bold))
+                        .foregroundStyle(.black)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 8)
+                }
+
+                PaceBandGraphView(
+                    paces: viewModel.paceGraphPaces,
+                    targetMinSec: viewModel.targetPaceMinSec,
+                    targetMaxSec: viewModel.targetPaceMaxSec,
+                    heartRates: viewModel.paceGraphHeartRates,
+                    distances: viewModel.paceGraphDistances,
+                    targetHeartRateRange: currentHeartRateTarget,
+                    graphHeight: min(125, geometry.size.height * 0.16),
+                    paceColor: .stridePrimary,
+                    labelColor: .black.opacity(0.65),
+                    fixedGuides: true,
+                    statusText: viewModel.paceZone == .onPace ? "ON PACE" : ""
+                )
+                .padding(.vertical, 15)
+
+                Spacer(minLength: 10)
+                Rectangle().fill(.black.opacity(0.19)).frame(height: 1)
+                HStack(spacing: 0) {
+                    indoorMetric("DISTANCE", value: String(format: "%.2f", viewModel.distance), unit: "KM")
+                    indoorMetric("TO GO", value: viewModel.targetDistanceKm.map { String(format: "%.2f", max(0, $0 - viewModel.distance)) } ?? "—", unit: "KM")
+                }.padding(.top, 14)
+                HStack(spacing: 0) {
+                    indoorMetric("HEART RATE", value: viewModel.heartRate > 0 ? "\(viewModel.heartRate)" : "—", unit: "BPM")
+                    indoorMetric("AVERAGE PACE", value: viewModel.distance > 0.05 ? formatPaceSeconds(viewModel.elapsedTime / viewModel.distance) : "—", unit: "/KM")
+                }.padding(.top, 14)
+                Spacer(minLength: 14)
+            }
+            .foregroundStyle(.black)
+            .padding(.horizontal, 22).padding(.top, 12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private var indoorDots: some View {
+        Canvas { context, size in
+            for x in stride(from: CGFloat(4), through: size.width, by: 8) {
+                for y in stride(from: CGFloat(4), through: size.height, by: 8) {
+                    context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: 1, height: 1)),
+                                 with: .color(.black.opacity(0.075)))
                 }
             }
+        }.allowsHitTesting(false)
+    }
+
+    private var indoorTargetPace: String {
+        guard let fast = viewModel.targetPaceMinSec, let slow = viewModel.targetPaceMaxSec else {
+            if viewModel.isStrideWorkout && isWorkPhase { return "STRIDE EFFORT" }
+            return viewModel.isPlannedRun ? "NO SET PACE" : "YOUR PACE"
+        }
+        return "\(formatPaceSeconds(fast))-\(formatPaceSeconds(slow))"
+    }
+
+    private var indoorWorkoutTitle: String {
+        let title = (viewModel.plannedWorkoutTitle ?? "FREE RUN")
+            .replacingOccurrences(of: " with ", with: " w/ ", options: .caseInsensitive)
+            .uppercased()
+        return title.replacingOccurrences(of: " W/ ", with: "\nW/ ")
+    }
+
+    private var indoorTargetRow: some View {
+        Group {
+            if let direction = speedGuidanceDirection {
+                Text("\(direction) \(indoorTargetPace) PACE | \(speedGuidanceCountdown)")
+                    .font(.runEyebrow(14))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            } else {
+                HStack(spacing: 7) {
+                    Text("TARGET").foregroundStyle(.black.opacity(0.78))
+                    Text(indoorTargetPace)
+                    if let range = currentHeartRateTarget {
+                        Text("|").foregroundStyle(.black.opacity(0.5))
+                        Text("HR \(range.lowerBound)-\(range.upperBound)")
+                            .foregroundStyle(Color.heartRatePink)
+                    }
+                }
+                .font(.runEyebrow(14))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var speedGuidanceDirection: String? {
+        guard viewModel.targetPaceMinSec != nil, viewModel.targetPaceMaxSec != nil else { return nil }
+        switch viewModel.paceZone {
+        case .slightlySlow, .tooSlow: return "INCREASE SPEED"
+        case .slightlyFast, .tooFast: return "DECREASE SPEED"
+        case .onPace, .noTarget: return nil
+        }
+    }
+
+    private var speedGuidanceCountdown: String {
+        let remaining = max(0, Int(ceil(600 - (viewModel.elapsedTime - (viewModel.paceGuidanceStartedAt ?? viewModel.elapsedTime)))))
+        if remaining == 600 { return "10M" }
+        return String(format: "%d:%02d", remaining / 60, remaining % 60)
+    }
+
+    private var indoorStrideCue: String? {
+        if let count = viewModel.stridePreparationCountdown {
+            return "STRIDE IN \(count) - FAST, RELAXED, ABOUT 80% EFFORT"
+        }
+        if let meters = viewModel.strideApproachMeters {
+            return "STRIDES START IN \(meters) M - BUILD SPEED SMOOTHLY"
+        }
+        if let seconds = viewModel.secondsToNextStride {
+            return "NEXT STRIDE IN \(formatCountdownShort(Double(seconds)))"
+        }
+        return nil
+    }
+
+    private func formatPaceSeconds(_ seconds: Double) -> String {
+        guard seconds.isFinite, seconds > 0 else { return "—" }
+        let value = Int(seconds.rounded())
+        return String(format: "%d:%02d", value / 60, value % 60)
+    }
+
+    private func indoorMetric(_ title: String, value: String, unit: String) -> some View {
+        VStack(spacing: 4) {
+            Text(title).font(.runEyebrow(12)).tracking(1.2).foregroundStyle(.black.opacity(0.62))
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(value).font(.barlowCondensed(size: 37)).monospacedDigit()
+                Text(unit).font(.runEyebrow(12)).foregroundStyle(.black.opacity(0.62))
+            }.lineLimit(1).minimumScaleFactor(0.7)
+        }.frame(maxWidth: .infinity)
     }
 
     // MARK: - Interval Mode
@@ -255,18 +353,20 @@ struct RunView: View {
 
                         VStack(spacing: 4) {
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text(viewModel.isStrideWorkout ? String(format: "%.1f", viewModel.speedKmh) : viewModel.currentPace)
+                                Text(viewModel.currentPace)
                                     .font(.barlowCondensed(size: numberSize, weight: .medium))
                                     .foregroundColor(intervalFg)
                                     .contentTransition(.numericText())
-                                Text(viewModel.isStrideWorkout ? "km/h" : "/km")
+                                Text("/km")
                                     .font(.inter(size: 15, weight: .medium))
                                     .foregroundColor(intervalFgSoft)
                             }
                             HStack(spacing: 10) {
-                                Text(segment.paceText == "easy" ? "easy — shake it out" : "target \(segment.paceText)")
-                                    .font(.inter(size: 15, weight: .semibold))
+                                Text(viewModel.isStrideWorkout ? "Fast, relaxed, about 80% effort. Build smoothly." :
+                                     (segment.paceText == "easy" ? "Easy recovery" : "Target \(segment.paceText)"))
+                                    .font(.inter(size: 20, weight: .semibold))
                                     .foregroundColor(intervalFgSoft)
+                                    .multilineTextAlignment(.center)
                                 if segment.paceBounds != nil, !viewModel.paceZone.statusText.isEmpty {
                                     Text(viewModel.paceZone.statusText)
                                         .font(.inter(size: 15, weight: .bold))
@@ -287,11 +387,11 @@ struct RunView: View {
                         heartRates: viewModel.paceGraphHeartRates,
                         distances: viewModel.paceGraphDistances,
                         targetHeartRateRange: currentHeartRateTarget,
-                        graphHeight: 150,
+                        graphHeight: geometry.size.height < 700 ? 72 : 90,
                         paceColor: isWorkPhase ? .white : .stridePrimary,
                         labelColor: intervalFgSoft,
-                        heartRateColor: isWorkPhase ? Color(red: 1, green: 0.93, blue: 0.3) : .heartRatePink,
-                        targetBandColor: isWorkPhase ? .white : Color(red: 0.08, green: 0.48, blue: 0.22)
+                        heartRateColor: isWorkPhase ? .yellow : .heartRatePink,
+                        targetBandColor: isWorkPhase ? .white : .blue
                     )
 
                     if !viewModel.intervalComplete, let next = viewModel.nextIntervalSegment {
@@ -348,6 +448,7 @@ struct RunView: View {
 
     private var currentHeartRateTarget: ClosedRange<Int>? {
         let type: WorkoutType?
+        if viewModel.isStrideWorkout, isWorkPhase { return nil }
         if viewModel.isIntervalWorkout, !viewModel.intervalComplete,
            let segment = viewModel.currentIntervalSegment {
             switch segment.kind {
@@ -500,12 +601,12 @@ struct RunView: View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
                 LiveHeartRateLabel(bpm: viewModel.heartRate > 0 ? viewModel.heartRate : nil,
-                                   tint: isWorkPhase ? Color(red: 1, green: 0.93, blue: 0.3) : .heartRatePink)
+                                   tint: isWorkPhase ? .yellow : .heartRatePink)
                 if let band { Text("Target HR \(band) bpm").font(.inter(size: 15)).foregroundStyle(intervalFgSoft) }
             }
             VStack(spacing: 4) {
                 LiveHeartRateLabel(bpm: viewModel.heartRate > 0 ? viewModel.heartRate : nil,
-                                   tint: isWorkPhase ? Color(red: 1, green: 0.93, blue: 0.3) : .heartRatePink)
+                                   tint: isWorkPhase ? .yellow : .heartRatePink)
                 if let band { Text("Target HR \(band) bpm").font(.inter(size: 15)).foregroundStyle(intervalFgSoft) }
             }
         }
@@ -732,7 +833,7 @@ struct HoldToEndRunButton: View {
                     .frame(maxHeight: .infinity, alignment: .leading)
                     .clipShape(Capsule())
             }
-            Text(isHolding ? "END IN \(secondsRemaining)" : "HOLD 3 SEC TO END")
+            Text(isHolding ? "END IN \(secondsRemaining)" : "HOLD TO END")
                 .font(.barlowCondensed(size: 24, weight: .semibold))
                 .foregroundStyle(foreground)
                 .contentTransition(.numericText())
@@ -775,6 +876,7 @@ struct HoldToEndRunButton: View {
             isHolding = false
             movedTooFar = true // Do not restart while the same finger remains down.
             progress = 0
+            Haptics.notification(.success)
             onComplete()
         }
     }

@@ -1,8 +1,9 @@
 from datetime import datetime, timezone
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select, func
-from sqlalchemy.dialects.postgresql import insert as pg_insert
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select, func, or_, update, cast, case
+from sqlalchemy.dialects.postgresql import JSONB, insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -21,6 +22,8 @@ from app.services.event_service import check_event_participation
 from app.services import analytics
 from app.services.social_service import log_activity
 from app.services.shoe_service import add_mileage as shoe_add_mileage
+from app.services.run_webhook import queue_run_webhook
+from app.services.run_metrics import normalize_metrics, nonempty_metrics
 
 router = APIRouter(prefix="/api/runs", tags=["runs"])
 
@@ -31,7 +34,7 @@ async def sync_runs(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Batch upload runs. Uses ON CONFLICT DO NOTHING for dedup on run id."""
+    """Batch upload runs, preserving new metrics on older-client retries."""
     if not request.runs:
         return RunBatchSyncResponse(synced_count=0, already_existed=0, newly_unlocked=[])
 
@@ -42,34 +45,60 @@ async def sync_runs(
     for run_payload in request.runs:
         is_eligible = run_payload.data_source == "bluetooth_ftms"
 
-        stmt = pg_insert(Run).values(
-            id=run_payload.id,
-            user_id=current_user.id,
-            completed_at=run_payload.completed_at,
-            distance_km=run_payload.distance_km,
-            duration_seconds=run_payload.duration_seconds,
-            avg_pace_sec_per_km=run_payload.avg_pace_sec_per_km,
-            km_splits_json=run_payload.km_splits_json,
-            feedback_rating=run_payload.feedback_rating,
-            notes=run_payload.notes,
-            planned_workout_title=run_payload.planned_workout_title,
-            planned_workout_type=run_payload.planned_workout_type,
-            planned_distance_km=run_payload.planned_distance_km,
-            completion_score=run_payload.completion_score,
-            plan_name=run_payload.plan_name,
-            week_number=run_payload.week_number,
-            avg_heart_rate=run_payload.avg_heart_rate,
-            max_heart_rate=run_payload.max_heart_rate,
-            hr_samples_json=run_payload.hr_samples_json,
-            data_source=run_payload.data_source,
-            treadmill_brand=run_payload.treadmill_brand,
-            shoe_id=run_payload.shoe_id,
-            is_leaderboard_eligible=is_eligible,
-            synced_at=now,
-        ).on_conflict_do_nothing(index_elements=["id"])
+        values = run_payload.model_dump(exclude_unset=True)
+        values.pop("metrics_backfill_only", None)
+        # Missing/null/empty metrics from old clients must never erase richer history.
+        incoming_metrics = normalize_metrics(nonempty_metrics(values.get("metrics_json")),
+                                             values.get("hr_samples_json"), values.get("km_splits_json"),
+                                             infer_laps=False)
+        if incoming_metrics:
+            values["metrics_json"] = incoming_metrics
+        else:
+            values.pop("metrics_json", None)
+        values.update(user_id=current_user.id, is_leaderboard_eligible=is_eligible, synced_at=now)
+        inserted = (await db.execute(
+            pg_insert(Run).values(**values).on_conflict_do_nothing(index_elements=["id"]).returning(Run.id)
+        )).scalar_one_or_none() is not None
+        if inserted:
+            queue_run_webhook(db, run_payload.id, current_user.id, "run.completed")
+        else:
+            changes = {key: value for key, value in values.items()
+                       if key not in {"id", "user_id", "synced_at"}}
+            if run_payload.metrics_backfill_only:
+                changes = {key: value for key, value in changes.items()
+                           if key in {"metrics_json", "elevation_gain_m", "elevation_loss_m",
+                                      "hr_samples_json", "km_splits_json"}}
+            if "metrics_json" in changes:
+                incoming = changes["metrics_json"]
+                # Preserve existing streams on partial uploads, including nested FTMS data.
+                existing_metrics = case(
+                    (func.jsonb_typeof(Run.metrics_json) == "object", Run.metrics_json),
+                    else_=cast({}, JSONB),
+                )
+                merged = existing_metrics.op("||")(cast(incoming, JSONB))
+                if isinstance(incoming.get("treadmill"), dict):
+                    existing_treadmill = case(
+                        (func.jsonb_typeof(Run.metrics_json["treadmill"]) == "object", Run.metrics_json["treadmill"]),
+                        else_=cast({}, JSONB),
+                    )
+                    treadmill = existing_treadmill.op("||")(cast(incoming["treadmill"], JSONB))
+                    merged = merged.op("||")(func.jsonb_build_object("treadmill", treadmill))
+                changes["metrics_json"] = merged
+            updated = None
+            if changes:
+                changed = or_(*(getattr(Run, key).is_distinct_from(value)
+                                for key, value in changes.items()))
+                updated = (await db.execute(update(Run).where(
+                    Run.id == run_payload.id, Run.user_id == current_user.id, changed,
+                ).values(**changes, synced_at=now).returning(Run.id))).scalar_one_or_none()
+            if updated is not None:
+                queue_run_webhook(db, run_payload.id, current_user.id, "run.updated")
+            else:
+                owner = await db.scalar(select(Run.user_id).where(Run.id == run_payload.id))
+                if owner is not None and owner != current_user.id:
+                    raise HTTPException(status_code=409, detail="Run ID belongs to another athlete")
 
-        result = await db.execute(stmt)
-        if result.rowcount > 0:
+        if inserted:
             synced_count += 1
             # Coach replies to athlete notes on fresh runs (chat thread + push)
             if (run_payload.notes or "").strip():
@@ -156,4 +185,22 @@ async def get_runs(
 
     result = await db.execute(query)
     runs = result.scalars().all()
-    return [RunResponse.model_validate(r) for r in runs]
+    return [_run_response(run) for run in runs]
+
+
+def _run_response(run):
+    response = RunResponse.model_validate(run)
+    response.metrics_json = normalize_metrics(run.metrics_json, run.hr_samples_json, run.km_splits_json,
+                                              run.distance_km, run.duration_seconds)
+    return response
+
+
+@router.get("/{run_id}", response_model=RunResponse)
+async def get_run(run_id: UUID,
+                  current_user: User = Depends(get_current_user),
+                  db: AsyncSession = Depends(get_db)):
+    """Full stored streams and observed workout segments for the owning athlete."""
+    run = await db.scalar(select(Run).where(Run.id == run_id, Run.user_id == current_user.id))
+    if run is None:
+        raise HTTPException(status_code=404, detail="Run not found")
+    return _run_response(run)

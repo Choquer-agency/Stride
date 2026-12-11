@@ -1,4 +1,5 @@
 import Foundation
+import CoreFoundation
 
 // MARK: - API Configuration
 enum APIConfiguration {
@@ -2112,6 +2113,8 @@ private struct PendingAdjustmentsResponseDTO: Decodable {
 struct AnyJSONDict: Codable {
     let raw: [String: Any]
 
+    init(raw: [String: Any]) { self.raw = raw }
+
     init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         if let dict = try? container.decode([String: AnyJSONValue].self) {
@@ -2187,6 +2190,12 @@ struct AnyJSONValue: Codable {
         var c = encoder.singleValueContainer()
         switch unwrapped {
         case is NSNull: try c.encodeNil()
+        // JSONSerialization bridges 0/1 through NSNumber, which also casts to Bool.
+        // Test the CF type first so numeric timestamps, incline and step indices stay numbers.
+        case let v as NSNumber:
+            if CFGetTypeID(v) == CFBooleanGetTypeID() { try c.encode(v.boolValue) }
+            else if ["f", "d"].contains(String(cString: v.objCType)) { try c.encode(v.doubleValue) }
+            else { try c.encode(v.int64Value) }
         case let v as Bool: try c.encode(v)
         case let v as Int: try c.encode(v)
         case let v as Double: try c.encode(v)
@@ -3004,6 +3013,12 @@ struct ServerRunDTO: Codable, Identifiable {
     let durationSeconds: Double
     let avgPaceSecPerKm: Double
     let kmSplitsJson: String?
+    let elevationGainM: Double?
+    let elevationLossM: Double?
+    let metricsJson: AnyJSONDict?
+    let avgHeartRate: Int?
+    let maxHeartRate: Int?
+    let hrSamplesJson: String?
     let feedbackRating: Int?
     let notes: String?
     let plannedWorkoutTitle: String?
@@ -3023,6 +3038,12 @@ struct ServerRunDTO: Codable, Identifiable {
         case durationSeconds = "duration_seconds"
         case avgPaceSecPerKm = "avg_pace_sec_per_km"
         case kmSplitsJson = "km_splits_json"
+        case elevationGainM = "elevation_gain_m"
+        case elevationLossM = "elevation_loss_m"
+        case metricsJson = "metrics_json"
+        case avgHeartRate = "avg_heart_rate"
+        case maxHeartRate = "max_heart_rate"
+        case hrSamplesJson = "hr_samples_json"
         case feedbackRating = "feedback_rating"
         case plannedWorkoutTitle = "planned_workout_title"
         case plannedWorkoutType = "planned_workout_type"

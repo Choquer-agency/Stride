@@ -21,6 +21,10 @@ from app.routes.nutrition import router as nutrition_router, hydration_router
 from app.routes.race_prep import router as race_prep_router
 from app.routes.strength import router as strength_router
 from app.routes.voice import router as voice_router
+from app.agent_mcp import server as agent_mcp_server
+from app.agent_mcp_auth import AgentTokenMiddleware
+from app.agent_mcp_oauth import oauth_routes, provider
+from mcp.server.transport_security import TransportSecuritySettings
 from sqlalchemy import text
 from app.database import init_db, async_session, engine
 from app.models.shoe import Shoe  # noqa: F401 — ensure table is created
@@ -54,6 +58,7 @@ from app.models.strength_set import StrengthSet  # noqa: F401
 from app.models.weekly_checkin import WeeklyCheckin  # noqa: F401
 from app.models.training_plan import TrainingPlanRecord  # noqa: F401
 from app.services import analytics
+from app.services.run_metrics_migration import apply_run_metrics_migration
 from app.services.achievement_service import seed_achievement_definitions
 from app.services.challenge_service import auto_generate_weekly_challenges, auto_generate_monthly_challenge
 from app.scheduler import start_scheduler, shutdown_scheduler
@@ -84,6 +89,20 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(AgentTokenMiddleware)
+
+app.router.routes.extend(oauth_routes(provider))
+
+app.mount("/mcp", agent_mcp_server.streamable_http_app(
+    streamable_http_path="/",
+    stateless_http=True,
+    json_response=True,
+    transport_security=TransportSecuritySettings(
+        allowed_hosts=["stridecoach.app", "stridecoach.app:*", "localhost", "localhost:*",
+                       "127.0.0.1", "127.0.0.1:*", "testserver"],
+        allowed_origins=["https://stridecoach.app"],
+    ),
+))
 
 # Mount static files
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
@@ -117,12 +136,24 @@ app.include_router(voice_router)
 
 
 @app.on_event("startup")
+async def start_agent_mcp():
+    app.state.agent_mcp_context = agent_mcp_server.session_manager.run()
+    await app.state.agent_mcp_context.__aenter__()
+
+
+@app.on_event("shutdown")
+async def stop_agent_mcp():
+    await app.state.agent_mcp_context.__aexit__(None, None, None)
+
+
+@app.on_event("startup")
 async def startup():
     """Initialize the database and seed data on startup."""
     await init_db()
 
     # Migrate: add is_admin column if missing
     async with engine.begin() as conn:
+        await apply_run_metrics_migration(conn)
         await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN DEFAULT FALSE"))
         await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS bio VARCHAR(255)"))
         await conn.execute(text("ALTER TABLE runs ADD COLUMN IF NOT EXISTS shoe_id UUID REFERENCES shoes(id)"))

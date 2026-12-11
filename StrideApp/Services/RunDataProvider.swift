@@ -11,6 +11,8 @@ struct RunSample {
     let heartRate: Int?                      // bpm (optional)
     let coordinate: CLLocationCoordinate2D?  // nil for treadmill
     let altitudeMeters: Double?              // nil for treadmill
+    var cadenceSPM: Double? = nil
+    var powerWatts: Double? = nil
 }
 
 // MARK: - Run Data Provider Protocol

@@ -17,6 +17,7 @@ def method(signature):
 
 code = (root / 'Services/IntervalWorkoutParser.swift').read_text()
 code += (root / 'Services/GymSessionModel.swift').read_text()
+code += 'struct RunMetricsCapture' + (root / 'Models/SyncModels.swift').read_text().split('struct RunMetricsCapture', 1)[1]
 code += '''
 struct UIImpactFeedbackGenerator {
     enum Style { case heavy }
@@ -27,10 +28,16 @@ struct UINotificationFeedbackGenerator {
     enum Kind { case success }
     func notificationOccurred(_ kind: Kind) {}
 }
+final class IntervalCuePlayer {
+    static let shared = IntervalCuePlayer()
+    func countdown(_ second: Int) {}
+    func completed() {}
+}
 struct VoiceCoachService {
     static func spokenDistance(_ km: Double) -> String { String(km) }
     var announcements = 0
     mutating func announcePacePhase(paceText: String, distanceKm: Double) { announcements += 1 }
+    mutating func announceStridePreparation() { announcements += 1 }
 }
 final class Engine {
     var progressionSegments: [IntervalSegment] = [], progressionIndex = 0
@@ -39,10 +46,19 @@ final class Engine {
     var voiceCoach = VoiceCoachService()
     var candidateZone = Zone.noTarget, candidateZoneSince = 0.0, distanceOnlyMode = false
     var isStrideWorkout = false
+    var strideApproachAnnouncementIndex: Int?
     var basePaceMin: Double?, basePaceMax: Double?
     var isPaused = false, runStopped = false, intervalComplete = false
+    var metricsCapture = RunMetricsCapture()
     var intervalSegments: [IntervalSegment] = []
     var isIntervalWorkout: Bool { !intervalSegments.isEmpty }
+    var nextIntervalSegment: IntervalSegment? {
+        let next = intervalIndex + 1
+        return next < intervalSegments.count ? intervalSegments[next] : nil
+    }
+    var currentIntervalSegment: IntervalSegment? {
+        return intervalIndex < intervalSegments.count ? intervalSegments[intervalIndex] : intervalSegments.last
+    }
     var intervalIndex = 0, lastCountdownTick = -1
     var elapsedTime = 0.0, distance = 0.0
     var segmentStartTime = 0.0, segmentStartDistance = 0.0
@@ -50,13 +66,20 @@ final class Engine {
     var targetPaceMinSec: Double?, targetPaceMaxSec: Double?
     enum Zone { case noTarget }
     var paceZone = Zone.noTarget
+    var paceGuidanceStartedAt: Double?
+    var isPlannedRun = true, workoutCompleted = false
+    var targetDistanceKm: Double?, targetDurationMinutes: Int?, plannedPaceDescription: String?
 '''
-for signature in ['private func updateProgressionPace()', 'private func updateIntervalEngine()', 'private func advanceIntervalSegment()', 'private func applyIntervalPace(']:
+for signature in ['var stridePreparationCountdown:', 'var strideApproachMeters:', 'var secondsToNextStride:',
+                  'private func updateProgressionPace()', 'private func updateIntervalEngine()',
+                  'private func capturedStep(', 'private func capturedSteps()', 'private func advanceIntervalSegment()', 'private func applyIntervalPace(']:
     code += "\n" + method(signature) + "\n"
 code += '''
 }
 let strides = IntervalWorkoutParser.strides("6 km with 4 × 20 sec strides included in the final 2 km", totalKm: 6, easyPace: "6:00–6:30")
 assert(strides.count == 12 && strides[0].distanceKm == 4)
+assert(strides[0].paceBounds?.min == 360 && strides[0].paceBounds?.max == 390)
+assert(IntervalWorkoutParser.strides("7 km with 4 × 20 sec strides included in the final 2 km", totalKm: 7, easyPace: "6:00-6:30/km")[0].paceBounds?.max == 390)
 assert(strides[1].durationSec == 3 && strides[2].durationSec == 20)
 assert(strides[3].durationSec == 60 && strides[2].paceBounds == nil)
 assert(IntervalWorkoutParser.strides("Easy run", totalKm: 6, easyPace: nil).isEmpty)
@@ -134,15 +157,29 @@ strideEngine.isStrideWorkout = true
 strideEngine.basePaceMin = 360
 strideEngine.basePaceMax = 390
 strideEngine.intervalSegments = strides
+strideEngine.distance = 3.86
+strideEngine.updateIntervalEngine()
+assert(strideEngine.strideApproachMeters == 140)
+assert(strideEngine.voiceCoach.announcements == 1)
+strideEngine.updateIntervalEngine()
+assert(strideEngine.voiceCoach.announcements == 1)
 strideEngine.distance = 4
 strideEngine.updateIntervalEngine()
 assert(strideEngine.intervalIndex == 1 && strideEngine.intervalPhaseRemaining == 3)
+assert(strideEngine.stridePreparationCountdown == 3)
+assert(strideEngine.targetPaceMinSec == 360 && strideEngine.targetPaceMaxSec == 390)
 strideEngine.elapsedTime = 3
 strideEngine.updateIntervalEngine()
 assert(strideEngine.intervalIndex == 2 && strideEngine.intervalPhaseRemaining == 20)
+assert(strideEngine.targetPaceMinSec == nil)
 strideEngine.elapsedTime = 23
 strideEngine.updateIntervalEngine()
 assert(strideEngine.intervalIndex == 3 && strideEngine.intervalPhaseRemaining == 60)
+assert(strideEngine.secondsToNextStride == 63)
+assert(strideEngine.targetPaceMinSec == 360)
+strideEngine.elapsedTime = 70
+strideEngine.updateIntervalEngine()
+assert(strideEngine.voiceCoach.announcements == 2 && strideEngine.secondsToNextStride == 16)
 strideEngine.elapsedTime = 300
 strideEngine.updateIntervalEngine()
 assert(strideEngine.intervalComplete && strideEngine.targetPaceMinSec == 360)
@@ -158,6 +195,38 @@ distEngine.distance = 4
 distEngine.updateIntervalEngine()
 assert(distEngine.intervalIndex == 2 && distEngine.intervalPhaseRemaining == 90)
 assert(distEngine.targetPaceMinSec == 375)
+
+// Run Bryce's complete prescription through observed transitions and inspect captured targets.
+let bryce = Engine()
+bryce.intervalSegments = IntervalWorkoutParser.parse("Warm-up: 2.5 km at 6:00-6:30/km; Main set: 3 x 2.5 km at 5:00-5:05/km with 400 m jog; Cool-down: 2.2 km at 6:00-6:30/km")
+assert(bryce.intervalSegments.count == 7)
+assert(bryce.capturedSteps().count == 7)
+assert(bryce.capturedSteps()[1]["status"] as! String == "not_started")
+for (index, phase) in bryce.intervalSegments.enumerated() {
+    let km = phase.distanceKm!
+    bryce.distance += km
+    bryce.elapsedTime += km * (index % 2 == 1 ? 302 : 360)
+    bryce.updateIntervalEngine()
+}
+// A final packet crosses the last distance boundary by one meter.
+bryce.distance += 0.001
+bryce.elapsedTime += 1
+bryce.updateIntervalEngine()
+let captured = bryce.capturedSteps()
+assert(captured.count == 7 && bryce.intervalComplete)
+assert(captured[1]["type"] as! String == "rep")
+assert(captured[2]["type"] as! String == "recovery")
+assert(captured[6]["type"] as! String == "cooldown")
+let target = captured[1]["planned"] as! [String: Any]
+assert(target["distance_m"] as! Double == 2500)
+assert(target["pace_min_sec_per_km"] as! Double == 300)
+assert(target["pace_max_sec_per_km"] as! Double == 305)
+assert(captured[1]["start_time_s"] as! Double == 900)
+assert(captured[1]["end_time_s"] as! Double == 1655)
+assert(captured[1]["start_distance_m"] as! Double == 2500)
+assert(captured[1]["end_distance_m"] as! Double == 5000)
+assert(captured[6]["status"] as! String == "completed")
+assert(progressionEngine.metricsCapture.completedSteps.count == 1)
 
 for (item, unit) in [("DB Split Squat 3×8 @ 20 kg/hand", "lb each"),
                      ("Kettlebell swing 3×10 @ 25 kg", "lb"),
