@@ -9,9 +9,11 @@ struct PaceBandGraphView: View {
     var heartRates: [Int?] = []
     var distances: [Double] = []
     var targetHeartRateRange: ClosedRange<Int>? = nil
-    var graphHeight: CGFloat = 140
+    var graphHeight: CGFloat = 150
     var paceColor: Color = .stridePrimary
     var labelColor: Color = .secondary
+    var heartRateColor: Color = .heartRatePink
+    var targetBandColor: Color = Color(red: 0.08, green: 0.48, blue: 0.22)
 
     private var hasPaceTarget: Bool {
         guard let lo = targetMinSec, let hi = targetMaxSec else { return false }
@@ -30,7 +32,7 @@ struct PaceBandGraphView: View {
             HStack(spacing: 8) {
                 Text("PACE /km").foregroundStyle(paceColor)
                 if heartRates.contains(where: { $0 != nil }) {
-                    Text("• HR").foregroundStyle(Color.heartRatePink)
+                    Text("• HR").foregroundStyle(heartRateColor)
                 }
                 Spacer()
                 Text("LAST 500 m").foregroundStyle(labelColor)
@@ -50,23 +52,39 @@ struct PaceBandGraphView: View {
                     if hasPaceTarget, let fast = targetMinSec, let slow = targetMaxSec {
                         let top = paceY(fast, height: height)
                         let bottom = paceY(slow, height: height)
-                        Rectangle().fill(Color.blue.opacity(0.08))
+                        Rectangle().fill(targetBandColor.opacity(0.10))
                             .frame(height: max(bottom - top, 2)).offset(y: top)
                         ForEach(Array(Set([fast, slow])).sorted(), id: \.self) { edge in
                             horizontalRule(y: paceY(edge, height: height), width: width)
-                                .stroke(Color.blue.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                                .stroke(targetBandColor.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
                         }
+                    }
+                    if hasPaceTarget, let fast = targetMinSec, let slow = targetMaxSec {
+                        Text(Self.formatPace(fast))
+                            .font(.barlowCondensed(size: 15, weight: .medium))
+                            .foregroundStyle(targetBandColor)
+                            .position(x: width - 22, y: max(paceY(fast, height: height) - 11, 8))
+                        Text(Self.formatPace(slow))
+                            .font(.barlowCondensed(size: 15, weight: .medium))
+                            .foregroundStyle(targetBandColor)
+                            .position(x: width - 22, y: min(paceY(slow, height: height) + 11, height - 8))
+                        Text("TOO FAST")
+                            .font(.runEyebrow(9)).foregroundStyle(labelColor)
+                            .position(x: 34, y: 10)
+                        Text("TOO SLOW")
+                            .font(.runEyebrow(9)).foregroundStyle(labelColor)
+                            .position(x: 36, y: height - 10)
                     }
                     // No separate placeholder or empty HR chart: overlay only real readings.
                     if !readings.isEmpty, let target = targetHeartRateRange {
                         let top = hrY(target.upperBound, low: hrLow, high: hrHigh, height: height)
                         let bottom = hrY(target.lowerBound, low: hrLow, high: hrHigh, height: height)
-                        Rectangle().fill(Color.heartRatePink.opacity(0.05))
+                        Rectangle().fill(heartRateColor.opacity(0.05))
                             .frame(height: bottom - top).offset(y: top)
                         horizontalRule(y: top, width: width)
-                            .stroke(Color.heartRatePink.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [2, 5]))
+                            .stroke(heartRateColor.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [2, 5]))
                         horizontalRule(y: bottom, width: width)
-                            .stroke(Color.heartRatePink.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [2, 5]))
+                            .stroke(heartRateColor.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [2, 5]))
                     }
                     RunGraphPath.rounded(points)
                         .stroke(paceColor, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
@@ -87,7 +105,7 @@ struct PaceBandGraphView: View {
                         }
                         path.addPath(RunGraphPath.rounded(segment))
                     }
-                    .stroke(Color.heartRatePink, style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round, dash: [2, 5]))
+                    .stroke(heartRateColor, style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round, dash: [2, 5]))
                 }
             }
             .frame(height: graphHeight)
@@ -111,7 +129,7 @@ struct PaceBandGraphView: View {
                 if horizontal { Spacer(minLength: 4) }
                 if heartRates.contains(where: { $0 != nil }), let target = targetHeartRateRange {
                     Text("HR \(target.lowerBound)–\(target.upperBound)")
-                        .foregroundStyle(Color.heartRatePink)
+                        .foregroundStyle(heartRateColor)
                 }
             }
             .font(.runEyebrow(9))

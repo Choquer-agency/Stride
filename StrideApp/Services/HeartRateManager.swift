@@ -162,6 +162,14 @@ final class HeartRateManager: NSObject, ObservableObject {
         currentBPM = nil
     }
 
+    /// Rebase to the actual phase start, preserving delays before the first reading.
+    func samples(since start: Date) -> [Sample] {
+        guard let samplingStart else { return [] }
+        let offset = start.timeIntervalSince(samplingStart)
+        return samples.filter { $0.t >= offset }
+            .map { Sample(t: $0.t - offset, bpm: $0.bpm) }
+    }
+
     /// Samples encoded as JSON for persistence, nil if nothing was recorded.
     func samplesJSON() -> String? {
         guard !samples.isEmpty else { return nil }

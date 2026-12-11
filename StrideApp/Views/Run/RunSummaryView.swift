@@ -23,8 +23,8 @@ struct RunSummaryView: View {
     @State private var shareImage: UIImage?
     @StateObject private var coachVM = PostRunCoachViewModel()
     
-    @AppStorage(RunLobbyAppearance.storageKey) private var appearanceRaw = RunLobbyAppearance.black.rawValue
-    private var appearance: RunLobbyAppearance { RunLobbyAppearance(rawValue: appearanceRaw) ?? .black }
+    // Results always use the white design, independent of the lobby theme.
+    private let appearance = RunLobbyAppearance.white
     private var style: StridePageStyle { .init(appearance: appearance) }
 
     var body: some View {
@@ -60,13 +60,13 @@ struct RunSummaryView: View {
                     }
                 }
                 if result.speedSamples.count >= 2 {
-                    RunSpeedGraphView(samples: result.speedSamples, duration: result.durationSeconds)
+                    RunSpeedGraphView(samples: result.speedSamples, duration: result.durationSeconds, appearanceOverride: .white)
                 }
                 if let hrJSON = result.hrSamplesJSON {
                     HeartRateGraphView(hrSamplesJSON: hrJSON,
                         avgHeartRate: result.avgHeartRate,
                         maxHeartRate: result.maxHeartRate,
-                        duration: result.durationSeconds)
+                        duration: result.durationSeconds, appearanceOverride: .white)
                 }
                 if result.isPlannedRun { plannedVsActualCard }
                 if !result.kmSplits.isEmpty { splitsSection }
@@ -81,9 +81,10 @@ struct RunSummaryView: View {
             .padding(.top, 8)
             .padding(.bottom, 24)
         }
-        .background { StridePageBackdrop().ignoresSafeArea() }
+        .background { Color.white.ignoresSafeArea() }
         .foregroundStyle(style.ink)
-        .preferredColorScheme(appearance.colorScheme)
+        .preferredColorScheme(.light)
+        .environment(\.colorScheme, .light)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Button {
                 onSave(feedbackRating, feedbackNotes, selectedShoe?.id, selectedShoe?.name,

@@ -1,4 +1,5 @@
 import SwiftUI
+import Charts
 import UIKit
 
 /// Guided gym session player: one stage per screen, circuit-ordered.
@@ -45,8 +46,7 @@ struct GymWorkoutPlayerView: View {
     @State private var timer: Timer?
     @State private var showSkiPreview = false
     @State private var stageStartedAt: Date?
-    @State private var stageSampleStartIndex = 0
-    @State private var skiBlockSampleStartIndex = 0
+    @State private var skiBlockStartedAt: Date?
     @State private var skiBlockDuration = 0
 
     // v1 mixed kg and relabelled pounds, so it cannot be safely reused.
@@ -56,20 +56,23 @@ struct GymWorkoutPlayerView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Spacer()
-            if showSkiPreview {
-                skiPreview
-            } else if stageIndex >= stages.count {
-                completeContent
-            } else {
-                ScrollView {
-                    stageContent(stages[stageIndex])
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
+                .fixedSize(horizontal: false, vertical: true)
+            ScrollView {
+                VStack {
+                    if showSkiPreview {
+                        skiPreview
+                    } else if stageIndex >= stages.count {
+                        completeContent
+                    } else {
+                        stageContent(stages[stageIndex])
+                    }
                 }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 16)
             }
-            Spacer()
+            .id(showSkiPreview ? "preview-\(stageIndex)" : "stage-\(stageIndex)")
             footer
+                .fixedSize(horizontal: false, vertical: true)
         }
         .background {
             Color(red: 0.055, green: 0.055, blue: 0.065).ignoresSafeArea()
@@ -196,7 +199,7 @@ struct GymWorkoutPlayerView: View {
     private var footer: some View {
         if showSkiPreview {
             Button("Start SkiErg") {
-                skiBlockSampleStartIndex = heartRate.samples.count
+                skiBlockStartedAt = Date()
                 skiBlockDuration = stages.dropFirst(stageIndex)
                     .prefix { $0.exerciseName.hasPrefix("SkiErg") }
                     .reduce(0) { $0 + stageSeconds($1) }
@@ -209,6 +212,7 @@ struct GymWorkoutPlayerView: View {
             .padding(.vertical, 18)
             .background(Color.stridePrimary, in: Capsule())
             .padding(.horizontal, 24)
+            .padding(.vertical, 16)
         } else if stageIndex < stages.count {
             let stage = stages[stageIndex]
             HStack(spacing: 12) {
@@ -317,7 +321,7 @@ struct GymWorkoutPlayerView: View {
             switch stage.kind {
             case .timed:
                 gymHeartRateGraph(duration: stage.exerciseName.hasPrefix("SkiErg") ? max(skiBlockDuration, stageSeconds(stage)) : stageSeconds(stage),
-                                  sampleStartIndex: stage.exerciseName.hasPrefix("SkiErg") ? skiBlockSampleStartIndex : stageSampleStartIndex)
+                                  startedAt: stage.exerciseName.hasPrefix("SkiErg") ? skiBlockStartedAt : stageStartedAt)
                 Text(formatCountdown(remainingSeconds))
                     .font(.barlowCondensed(size: 132, weight: .medium))
                     .monospacedDigit()
@@ -620,7 +624,6 @@ struct GymWorkoutPlayerView: View {
         timerRunning = false
         dragAccumulator = 0
         stageStartedAt = nil
-        stageSampleStartIndex = heartRate.samples.count
         guard stageIndex < stages.count else { remainingSeconds = 0; saveCheckpoint(); return }
         remainingSeconds = stageSeconds(stages[stageIndex])
         showSkiPreview = stages[stageIndex].exerciseName.hasPrefix("SkiErg")
@@ -654,41 +657,18 @@ struct GymWorkoutPlayerView: View {
         String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 
-    private func gymHeartRateGraph(duration: Int, sampleStartIndex: Int) -> some View {
-        let readings = Array(heartRate.samples.dropFirst(sampleStartIndex))
-        let firstTime = readings.first?.t ?? 0
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("HEART RATE / FULL PHASE")
-                Spacer()
-                Text("0:00 — \(formatCountdown(duration))")
-            }.font(.runEyebrow(9)).foregroundStyle(fgSecondary)
-            GeometryReader { geometry in
-                ZStack {
-                    RoundedRectangle(cornerRadius: 15)
-                        .fill(Color.white.opacity(0.055))
-                    if readings.count > 1 {
-                        Path { path in
-                            for (index, reading) in readings.enumerated() {
-                                let x = geometry.size.width * min(1, max(0, (reading.t - firstTime) / Double(max(duration, 1))))
-                                let y = geometry.size.height * (1 - min(1, max(0, Double(reading.bpm - 80) / 120)))
-                                if index == 0 { path.move(to: CGPoint(x: x, y: y)) }
-                                else { path.addLine(to: CGPoint(x: x, y: y)) }
-                            }
-                        }.stroke(Color.heartRatePink, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                    } else {
-                        Text("HEART RATE APPEARS WHEN MONITOR CONNECTS")
-                            .font(.runEyebrow(9)).foregroundStyle(fgSecondary)
-                    }
-                }
-            }.frame(height: 145)
-        }.padding(16)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22))
+    private func gymHeartRateGraph(duration: Int, startedAt: Date?) -> some View {
+        GymHeartRateChart(readings: startedAt.map { heartRate.samples(since: $0) } ?? [],
+                          duration: duration)
             .padding(.horizontal, 20)
     }
 
     private func startTimer() {
-        if stageStartedAt == nil { stageStartedAt = Date(); stageSampleStartIndex = heartRate.samples.count }
+        if stageStartedAt == nil { stageStartedAt = Date() }
+        if stages[stageIndex].exerciseName.hasPrefix("SkiErg"), skiBlockStartedAt == nil {
+            skiBlockStartedAt = stageStartedAt
+        }
+        timer?.invalidate()
         timerRunning = true
         timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { _ in
             DispatchQueue.main.async {
@@ -892,5 +872,84 @@ private struct GymTechniqueGuide {
             ])
         }
         return nil
+    }
+}
+
+/// Linear marks and an unclamped time domain preserve the actual measurements.
+private struct GymHeartRateChart: View {
+    let readings: [HeartRateManager.Sample]
+    let duration: Int
+
+    private var validReadings: [HeartRateManager.Sample] {
+        readings.filter { $0.t.isFinite && $0.t >= 0 && $0.bpm > 0 }
+            .sorted { $0.t < $1.t }
+    }
+
+    var body: some View {
+        let samples = validReadings
+        let low = Double(samples.map(\.bpm).min() ?? 100)
+        let high = Double(samples.map(\.bpm).max() ?? 140)
+        let lower = max(0, floor((low - 10) / 10) * 10)
+        let upper = ceil((high + 10) / 10) * 10
+        // Pauses and delayed readings must never pile up on the right boundary.
+        let end = max(Double(duration), samples.last?.t ?? 0, 1)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("HEART RATE · BPM")
+                Spacer()
+                Text("ELAPSED · M:SS")
+            }
+            .font(.runEyebrow(9))
+            .foregroundStyle(.white.opacity(0.65))
+
+            Chart {
+                ForEach(Array(samples.enumerated()), id: \.offset) { _, sample in
+                    LineMark(x: .value("Elapsed seconds", sample.t),
+                             y: .value("Heart rate", sample.bpm))
+                        .interpolationMethod(.linear)
+                        .foregroundStyle(Color.heartRatePink)
+                        .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                }
+                if let latest = samples.last {
+                    PointMark(x: .value("Elapsed seconds", latest.t),
+                              y: .value("Heart rate", latest.bpm))
+                        .foregroundStyle(Color.heartRatePink)
+                        .symbolSize(24)
+                }
+            }
+            .chartXScale(domain: 0...end)
+            .chartYScale(domain: lower...upper)
+            .chartXAxis {
+                AxisMarks(values: [0, end / 2, end]) { value in
+                    AxisGridLine().foregroundStyle(.white.opacity(0.1))
+                    AxisValueLabel {
+                        if let seconds = value.as(Double.self) {
+                            Text(String(format: "%d:%02d", Int(seconds) / 60, Int(seconds) % 60))
+                                .foregroundStyle(.white.opacity(0.65))
+                        }
+                    }
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: .leading, values: [lower, (lower + upper) / 2, upper]) { value in
+                    AxisGridLine().foregroundStyle(.white.opacity(0.15))
+                    AxisValueLabel {
+                        if let bpm = value.as(Double.self) {
+                            Text("\(Int(bpm))").foregroundStyle(.white.opacity(0.65))
+                        }
+                    }
+                }
+            }
+            .frame(height: 145)
+            .overlay {
+                if samples.isEmpty {
+                    Text("Waiting for heart-rate readings")
+                        .font(.inter(size: 12))
+                        .foregroundStyle(.white.opacity(0.65))
+                }
+            }
+        }
+        .padding(16)
+        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22))
     }
 }

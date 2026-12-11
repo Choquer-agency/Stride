@@ -7,7 +7,8 @@ import Charts
 /// treadmill runs. Modeled on ElevationProfileView.
 struct HeartRateGraphView: View {
     @AppStorage(RunLobbyAppearance.storageKey) private var appearanceRaw = RunLobbyAppearance.black.rawValue
-    private var style: StridePageStyle { .init(appearance: RunLobbyAppearance(rawValue: appearanceRaw) ?? .black) }
+    private var style: StridePageStyle { .init(appearance: appearanceOverride ?? RunLobbyAppearance(rawValue: appearanceRaw) ?? .black) }
+    var appearanceOverride: RunLobbyAppearance? = nil
     let hrSamplesJSON: String
     let avgHeartRate: Int?
     let maxHeartRate: Int?
@@ -18,7 +19,9 @@ struct HeartRateGraphView: View {
     private let hrDomain: ClosedRange<Double>
 
     init(hrSamplesJSON: String, avgHeartRate: Int?, maxHeartRate: Int?,
-         duration: TimeInterval? = nil, targetRange: ClosedRange<Int>? = nil) {
+         duration: TimeInterval? = nil, targetRange: ClosedRange<Int>? = nil,
+         appearanceOverride: RunLobbyAppearance? = nil) {
+        self.appearanceOverride = appearanceOverride
         self.hrSamplesJSON = hrSamplesJSON
         self.avgHeartRate = avgHeartRate
         self.maxHeartRate = maxHeartRate
@@ -157,7 +160,8 @@ struct LiveHeartRateLabel: View {
 /// Complete speed history, including stops, rather than the live 500 m window.
 struct RunSpeedGraphView: View {
     @AppStorage(RunLobbyAppearance.storageKey) private var appearanceRaw = RunLobbyAppearance.black.rawValue
-    private var style: StridePageStyle { .init(appearance: RunLobbyAppearance(rawValue: appearanceRaw) ?? .black) }
+    private var style: StridePageStyle { .init(appearance: appearanceOverride ?? RunLobbyAppearance(rawValue: appearanceRaw) ?? .black) }
+    var appearanceOverride: RunLobbyAppearance? = nil
     let samples: [RunSpeedSample]
     let duration: TimeInterval
     var targetSpeedRange: ClosedRange<Double>? = nil
@@ -166,7 +170,9 @@ struct RunSpeedGraphView: View {
     private let speedDomain: ClosedRange<Double>
     private let endMinute: Double
 
-    init(samples: [RunSpeedSample], duration: TimeInterval, targetSpeedRange: ClosedRange<Double>? = nil) {
+    init(samples: [RunSpeedSample], duration: TimeInterval, targetSpeedRange: ClosedRange<Double>? = nil,
+         appearanceOverride: RunLobbyAppearance? = nil) {
+        self.appearanceOverride = appearanceOverride
         self.samples = samples
         self.duration = duration
         self.targetSpeedRange = targetSpeedRange
