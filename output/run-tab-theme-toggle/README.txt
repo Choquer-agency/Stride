@@ -1,0 +1,1 @@
+Isolated indoor theme-toggle prototype. Header moon/sun button beside BC switches full light/dark palette, logo and background photograph. Light image is a genuinely high-key white generated portrait, not a washed-out dark asset. Existing layout, session details and pill controls retained. Sample HR/connection data. Main app untouched.

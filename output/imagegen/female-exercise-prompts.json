@@ -1,0 +1,71 @@
+{
+  "mode": "built-in image_gen",
+  "reference": "StrideApp/ExerciseImages/female_back_squat_1.png",
+  "prompts": [
+    {
+      "slug": "bench_supported_db_row_1",
+      "prompt": "Use case: scientific-educational. Create one square photorealistic exercise instruction photo, no text, no arrows, no panels. Same adult female athlete and red outfit, ponytail, black shoes, minimal gray gym and rubber floor as reference. Full body three-quarter side view. Bench-supported single-arm dumbbell row START: left hand and left knee firmly supported on a flat black bench, right foot on floor, hips square, neutral straight spine almost horizontal, neck aligned, right arm hangs straight down holding a small black hex dumbbell beneath shoulder. Only bench and dumbbell visible. Precise natural anatomy and correct form.",
+      "saved_asset": "StrideApp/ExerciseImages/female_bench_supported_db_row_1.png"
+    },
+    {
+      "slug": "bench_supported_db_row_2",
+      "prompt": "Use case: scientific-educational. One square photorealistic instructional exercise photo. Match the reference adult female athlete, red sports outfit, ponytail and black shoes, light gray minimal home gym and black rubber floor, soft even lighting. Bench-supported one-arm dumbbell row TOP: left hand and left knee on flat black bench, right foot on floor, back neutral almost horizontal, hips square. Right elbow pulled toward hip just alongside torso, small dumbbell next to lower ribs; no torso rotation. Natural correct anatomy and precise exercise form. Only required equipment. No text, arrows, logos, watermarks, split panels. One pose per image.",
+      "saved_asset": "StrideApp/ExerciseImages/female_bench_supported_db_row_2.png"
+    },
+    {
+      "slug": "farmer_hold_1",
+      "prompt": "Use case: scientific-educational. One square photorealistic instructional exercise photo. Match the reference adult female athlete, red sports outfit, ponytail and black shoes, light gray minimal home gym and black rubber floor, soft even lighting. Farmer hold: standing tall front three-quarter view, one light black hex dumbbell in EACH hand hanging at sides, arms straight, wrists neutral, shoulders relaxed and level, feet hip width, head neutral. Natural correct anatomy and precise exercise form. Only required equipment. No text, arrows, logos, watermarks, split panels. One pose per image.",
+      "saved_asset": "StrideApp/ExerciseImages/female_farmer_hold_1.png"
+    },
+    {
+      "slug": "seated_plate_steering_1",
+      "prompt": "Use case: scientific-educational. One square photorealistic instructional exercise photo. Match the reference adult female athlete, red sports outfit, ponytail and black shoes, light gray minimal home gym and black rubber floor, soft even lighting. Seated plate steering: sitting tall on flat black bench, feet flat wide stable stance, holding a small thin black 1.25 kg weight plate vertically at chest height by its left and right edges, elbows bent 90 degrees and tucked near ribs, shoulders relaxed. Plate centered like steering wheel. Natural correct anatomy and precise exercise form. Only required equipment. No text, arrows, logos, watermarks, split panels. One pose per image.",
+      "saved_asset": "StrideApp/ExerciseImages/female_seated_plate_steering_1.png"
+    },
+    {
+      "slug": "seated_plate_steering_2",
+      "prompt": "Use case: scientific-educational. One square photorealistic instructional exercise photo. Match the reference adult female athlete, red sports outfit, ponytail and black shoes, light gray minimal home gym and black rubber floor, soft even lighting. Seated plate steering small rotation: sitting tall on flat black bench, feet flat, small thin black plate vertical at chest height held by edges with BOTH hands, plate turned clockwise about 30 degrees, elbows remain bent close to body, wrists neutral and torso stationary. Natural correct anatomy and precise exercise form. Only required equipment. No text, arrows, logos, watermarks, split panels. One pose per image.",
+      "saved_asset": "StrideApp/ExerciseImages/female_seated_plate_steering_2.png"
+    },
+    {
+      "slug": "supported_db_wrist_extension_1",
+      "prompt": "Use case: scientific-educational. One square photorealistic instructional exercise photo. Match the reference adult female athlete, red sports outfit, ponytail and black shoes, light gray minimal home gym and black rubber floor, soft even lighting. Supported dumbbell wrist extension START: seated on flat black bench, right forearm fully supported palm DOWN on right thigh, wrist just beyond knee, tiny black dumbbell in right hand, wrist gently lowered. Side three-quarter full body camera, hand clearly visible. Left hand rests on left thigh. Natural correct anatomy and precise exercise form. Only required equipment. No text, arrows, logos, watermarks, split panels. One pose per image.",
+      "saved_asset": "StrideApp/ExerciseImages/female_supported_wrist_extension_1.png"
+    },
+    {
+      "slug": "supported_db_wrist_extension_2",
+      "prompt": "Use case: scientific-educational. One square photorealistic instructional exercise photo. Match the reference adult female athlete, red sports outfit, ponytail and black shoes, light gray minimal home gym and black rubber floor, soft even lighting. Supported dumbbell wrist extension TOP: seated on flat black bench, right forearm fully supported palm DOWN on right thigh, wrist just beyond knee, tiny black dumbbell in right hand, wrist gently extended upward while forearm remains still. Side three-quarter full body camera, hand clearly visible. Left hand on left thigh. Natural correct anatomy and precise exercise form. Only required equipment. No text, arrows, logos, watermarks, split panels. One pose per image.",
+      "saved_asset": "StrideApp/ExerciseImages/female_supported_wrist_extension_2.png"
+    },
+    {
+      "slug": "neck_isometric_front_1",
+      "prompt": "Use case: scientific-educational. One square photorealistic instructional exercise photo. Match the reference adult female athlete, red sports outfit, ponytail and black shoes, light gray minimal home gym and black rubber floor, soft even lighting. Gentle neck isometric front: seated upright on black flat bench feet flat, head and neck stay perfectly neutral, gaze forward; one palm against forehead. No visible head movement or forced bending. Other hand relaxed where applicable. Three-quarter camera from the right side showing hand contact clearly. Full body. Natural correct anatomy and precise exercise form. Only required equipment. No text, arrows, logos, watermarks, split panels. One pose per image.",
+      "saved_asset": "StrideApp/ExerciseImages/female_neck_isometric_front_1.png"
+    },
+    {
+      "slug": "neck_isometric_back_1",
+      "prompt": "Use case: scientific-educational. One square photorealistic instructional exercise photo. Match the reference adult female athlete, red sports outfit, ponytail and black shoes, light gray minimal home gym and black rubber floor, soft even lighting. Gentle neck isometric back: seated upright on black flat bench feet flat, head and neck stay perfectly neutral, gaze forward; both hands lightly against back of head, elbows comfortable. No visible head movement or forced bending. Other hand relaxed where applicable. Three-quarter camera from the right side showing hand contact clearly. Full body. Natural correct anatomy and precise exercise form. Only required equipment. No text, arrows, logos, watermarks, split panels. One pose per image.",
+      "saved_asset": "StrideApp/ExerciseImages/female_neck_isometric_back_1.png"
+    },
+    {
+      "slug": "neck_isometric_left_1",
+      "prompt": "Use case: scientific-educational. One square photorealistic instructional exercise photo. Match the reference adult female athlete, red sports outfit, ponytail and black shoes, light gray minimal home gym and black rubber floor, soft even lighting. Gentle neck isometric left: seated upright on black flat bench feet flat, head and neck stay perfectly neutral, gaze forward; left palm gently against left temple. No visible head movement or forced bending. Other hand relaxed where applicable. Three-quarter camera from the left side showing hand contact clearly. Full body. Natural correct anatomy and precise exercise form. Only required equipment. No text, arrows, logos, watermarks, split panels. One pose per image.",
+      "saved_asset": "StrideApp/ExerciseImages/female_neck_isometric_left_1.png"
+    },
+    {
+      "slug": "neck_isometric_right_1",
+      "prompt": "Use case: scientific-educational. One square photorealistic instructional exercise photo. Match the reference adult female athlete, red sports outfit, ponytail and black shoes, light gray minimal home gym and black rubber floor, soft even lighting. Gentle neck isometric right: seated upright on black flat bench feet flat, head and neck stay perfectly neutral, gaze forward; right palm gently against right temple. No visible head movement or forced bending. Other hand relaxed where applicable. Three-quarter camera from the right side showing hand contact clearly. Full body. Natural correct anatomy and precise exercise form. Only required equipment. No text, arrows, logos, watermarks, split panels. One pose per image.",
+      "saved_asset": "StrideApp/ExerciseImages/female_neck_isometric_right_1.png"
+    },
+    {
+      "slug": "thoracic_rotation_1",
+      "prompt": "Use case: scientific-educational. One square photorealistic instructional exercise photo. Match the reference adult female athlete, red sports outfit, ponytail and black shoes, light gray minimal home gym and black rubber floor, soft even lighting. Thoracic rotation START: on all fours on black mat, knees under hips, left supporting palm beneath shoulder, right fingertips lightly behind right ear, right elbow directed downward toward left wrist; pelvis square stationary, neutral lower back. Full body side three-quarter view. Natural correct anatomy and precise exercise form. Only required equipment. No text, arrows, logos, watermarks, split panels. One pose per image.",
+      "saved_asset": "StrideApp/ExerciseImages/female_thoracic_rotation_1.png"
+    },
+    {
+      "slug": "thoracic_rotation_2",
+      "prompt": "Use case: scientific-educational. One square photorealistic instructional exercise photo. Match the reference adult female athlete, red sports outfit, ponytail and black shoes, light gray minimal home gym and black rubber floor, soft even lighting. Thoracic rotation OPEN: on all fours on black mat, knees under hips, left supporting palm beneath shoulder, right fingertips lightly behind right ear, upper chest rotated comfortably to right and right elbow opens toward ceiling, gaze follows elbow, pelvis square stationary and lower back neutral. Full body side three-quarter view. Natural correct anatomy and precise exercise form. Only required equipment. No text, arrows, logos, watermarks, split panels. One pose per image.",
+      "saved_asset": "StrideApp/ExerciseImages/female_thoracic_rotation_2.png"
+    }
+  ]
+}

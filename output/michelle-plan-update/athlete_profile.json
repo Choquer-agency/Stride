@@ -1,0 +1,57 @@
+{
+  "goal_time": null,
+  "goal_type": "finish",
+  "plan_mode": null,
+  "race_date": "2027-01-17",
+  "race_name": "Maui Half Marathon (January 17, 2027)",
+  "race_type": "Half Marathon",
+  "rest_days": [
+    "Monday"
+  ],
+  "start_date": "2026-09-14",
+  "recent_runs": "Week of Sep 14 2026: three continuous runs \u2014 3.9 km, 4.0 km, 5.0 km at ~9:10\u20139:45/km on the treadmill. Regularly active: Peloton rides and Peloton strength/toning classes, weekly yoga.\nOctober 18 update: all runs completed in weeks 1\u20134; week 5 shorter runs done, long run pending. Peloton done weeks 1, 2 and 5, omitted weeks 3 and 4. Recent shorter pace about 7:30/km felt possibly too fast; longer runs 8:15\u20138:45/km.",
+  "long_run_day": "Saturday",
+  "terrain_type": null,
+  "beginner_mode": true,
+  "fitness_level": "beginner",
+  "years_running": 0,
+  "training_notes": "New parent (baby 3 months) \u2014 schedule is unpredictable. Sessions carry suggested days but ANY session in the current Monday\u2013Sunday week may be done on ANY day, in any order; the app moves a session to the day it was done. Weeks close Sunday night; nothing carries over and nothing is pulled forward. Three runs per week (two shorter, one long run) plus ONE Peloton Strength class written exactly as 'Peloton Strength' (replaces the Peloton rides of the previous plan). If the week only fits three sessions the runs come first. Monday yoga stays a rest day from running. Goal: RUN the entire half marathon continuously, no time goal. Continuous running from day one with a rough pace guide; no run/walk intervals. No gym prescriptions \u2014 her strength work is the Peloton strength class.\nCurrent pace guides from week 5: shorter runs 7:45\u20138:15/km; long runs 8:15\u20138:45/km. Keep effort conversational; slow down when needed. Preserve distance progression and flexible scheduling. No automatic faster targets or race finish-time goal. Completion-only checkmarks are recorded in the plan's coach-confirmed progress section; exact session times/days were not supplied.",
+  "elevation_gain_m": null,
+  "flexible_schedule": true,
+  "gym_days_per_week": 1,
+  "previous_injuries": null,
+  "recent_race_times": null,
+  "custom_distance_km": null,
+  "longest_recent_run": 5,
+  "strength_equipment": "Peloton strength classes",
+  "cross_training_days": null,
+  "double_days_allowed": false,
+  "previous_experience": null,
+  "cross_train_modality": null,
+  "recommended_goal_time": null,
+  "running_days_per_week": 3,
+  "current_weekly_mileage": 13,
+  "cross_train_days_per_week": 0,
+  "reported_completion_weeks": {
+    "1": {
+      "runs": "all",
+      "peloton": true
+    },
+    "2": {
+      "runs": "all",
+      "peloton": true
+    },
+    "3": {
+      "runs": "all",
+      "peloton": false
+    },
+    "4": {
+      "runs": "all",
+      "peloton": false
+    },
+    "5": {
+      "runs": "shorter_only",
+      "peloton": true
+    }
+  }
+}

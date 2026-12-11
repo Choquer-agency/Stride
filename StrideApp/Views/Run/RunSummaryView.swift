@@ -54,7 +54,7 @@ struct RunSummaryView: View {
                         showPaceColors: false
                     )
                 }
-                RunReviewCharts(result: result)
+                RunReviewCharts(result: result, appearanceOverride: .white)
                 if result.isPlannedRun { plannedVsActualCard }
                 if !result.kmSplits.isEmpty { splitsSection }
                 if let shoe = selectedShoe,

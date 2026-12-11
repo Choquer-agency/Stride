@@ -1,0 +1,1 @@
+Design-only comparison. Original supplied treadmill image vs same composition edited with directional motion exposure inspired by second supplied reference. All Run UI is code-rendered and unchanged, with sharp text and controls. Main app untouched.

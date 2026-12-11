@@ -277,10 +277,11 @@ enum RunTimelineData {
 /// Historical run charts share elapsed minutes so the same horizontal position
 /// means the same moment in each chart, even when a sensor has gaps.
 struct RunReviewCharts: View {
+    var appearanceOverride: RunLobbyAppearance? = nil
     let run: RunLog
     let splits: [CodableKilometerSplit]
     @AppStorage(RunLobbyAppearance.storageKey) private var appearanceRaw = RunLobbyAppearance.black.rawValue
-    private var style: StridePageStyle { .init(appearance: RunLobbyAppearance(rawValue: appearanceRaw) ?? .black) }
+    private var style: StridePageStyle { .init(appearance: appearanceOverride ?? RunLobbyAppearance(rawValue: appearanceRaw) ?? .black) }
 
     private struct Point: Identifiable {
         let x: Double
@@ -293,7 +294,8 @@ struct RunReviewCharts: View {
         self.splits = splits
     }
 
-    init(result: RunResult) {
+    init(result: RunResult, appearanceOverride: RunLobbyAppearance? = nil) {
+        self.appearanceOverride = appearanceOverride
         let log = RunLog(distanceKm: result.distanceKm, durationSeconds: result.durationSeconds,
             avgPaceSecPerKm: result.avgPaceSecPerKm, dataSource: result.dataSource,
             routeJSON: result.routeJSON, elevationGainMeters: result.elevationGainMeters,

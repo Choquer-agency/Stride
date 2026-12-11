@@ -1,0 +1,1 @@
+White/grey photographic conversion of the approved portrait background. Full-opacity image, no white wash, no shading overlay in light mode. Existing white glass UI card and layout retained; those are interface surfaces, not image-washing layers. Main app untouched.

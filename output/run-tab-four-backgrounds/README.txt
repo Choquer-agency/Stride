@@ -1,0 +1,1 @@
+Four design-only previews using exactly the four supplied images. No image generation, retouching or text removal. All use the same cover framing, shading, glass, dot texture and unchanged Run UI. Main app untouched.

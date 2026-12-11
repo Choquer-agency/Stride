@@ -1,0 +1,1 @@
+Design-only pose refinement. Same red/black grainy horizontal-blur style and unchanged Run UI. Athlete updated to forward-leaning sprint stance with open hand beside forehead, based on supplied pose reference. Black version uses the same monochrome CSS treatment. Main app untouched.

@@ -1,0 +1,1 @@
+Light color-only comparison of run-tab-soft-motion. Same markup, geometry, backgrounds, typography, content, controls, and dots. CSS palette overrides and original black Stride wordmark for white background. No application code changed.

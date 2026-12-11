@@ -1,0 +1,80 @@
+{
+  "tool": "built-in image_gen",
+  "date": "2026-10-02",
+  "promptSet": {
+    "style": "Scientific educational, square photorealistic exercise technique photographs. Male athlete with short brown hair, gray tshirt, black shorts and gray trainers, in a minimal gray home gym with black rubber floor and even lighting. Anatomically correct poses, no labels, arrows, panels or watermarks; clear supporting points and joints. Wrist revisions use close side views to show the movement.",
+    "note": "Normalized generation briefs are listed for each selected asset; wrist entries retain the final edit prompt."
+  },
+  "review": "Selected photos visually reviewed; original wrist views replaced to make wrist movement clearer. Generated instructional illustrations; not a professional assessment of an athlete's form.",
+  "references": [
+    "https://www.acefitness.org/resources/everyone/exercise-library/126/single-arm-row/",
+    "https://www.veteranshealthlibrary.va.gov/rehab/physicaltherapy/Neck/3,89949"
+  ],
+  "images": [
+    {
+      "name": "bench_supported_db_row_1",
+      "asset": "StrideApp/Assets.xcassets/bench_supported_db_row_1.imageset/bench_supported_db_row_1.png",
+      "posePrompt": "One-arm row start, right arm hanging with light dumbbell; left hand and left knee on bench; right foot on floor; neutral back and neck; hips square."
+    },
+    {
+      "name": "bench_supported_db_row_2",
+      "asset": "StrideApp/Assets.xcassets/bench_supported_db_row_2.imageset/bench_supported_db_row_2.png",
+      "posePrompt": "Same one-arm row support, right elbow pulls toward hip; wrist neutral; no shrugging or torso rotation."
+    },
+    {
+      "name": "farmer_hold_1",
+      "asset": "StrideApp/Assets.xcassets/farmer_hold_1.imageset/farmer_hold_1.png",
+      "posePrompt": "Static standing farmer hold with two light dumbbells hanging at sides; tall posture, shoulders relaxed, wrists straight, no walking."
+    },
+    {
+      "name": "seated_plate_steering_1",
+      "asset": "StrideApp/Assets.xcassets/seated_plate_steering_1.imageset/seated_plate_steering_1.png",
+      "posePrompt": "Seated light plate held vertically at lower chest, hands at opposite sides, elbows bent and below shoulders, feet flat, torso still."
+    },
+    {
+      "name": "seated_plate_steering_2",
+      "asset": "StrideApp/Assets.xcassets/seated_plate_steering_2.imageset/seated_plate_steering_2.png",
+      "posePrompt": "Same seated plate steering, rotate plate gently about 30 degrees while keeping torso still, elbows bent, plate close to chest."
+    },
+    {
+      "name": "supported_wrist_extension_1",
+      "asset": "StrideApp/Assets.xcassets/supported_wrist_extension_1.imageset/supported_wrist_extension_1.png",
+      "posePrompt": "Keep the same athlete, clothing, seated pose, gray home gym and light dumbbell. Improve this exercise tutorial photograph so wrist movement is unambiguous. Change camera to a close SIDE PROFILE of the working forearm, wrist and hand while including the thigh supporting the forearm and upper torso. The right forearm is fully supported along the right thigh, PALM DOWN, with wrist and hand projecting beyond the knee. Right elbow stays planted. Show START position: wrist gently flexed DOWN approximately 20 degrees relative to forearm; back of hand and light dumbbell slope downward. Left hand lightly stabilizes forearm. No elbow curl, no palm-up grip. Do not show the whole body at expense of wrist detail. No text no arrows. Square image."
+    },
+    {
+      "name": "supported_wrist_extension_2",
+      "asset": "StrideApp/Assets.xcassets/supported_wrist_extension_2.imageset/supported_wrist_extension_2.png",
+      "posePrompt": "Keep the same athlete, clothing, gray home gym, seated pose and light dumbbell. Improve this exercise tutorial photograph so the wrist extension is unmistakable. Close SIDE PROFILE composition focusing on forearm, wrist and hand with thigh support and upper torso visible. Right forearm fully supported along right thigh, PALM DOWN, wrist and hand project beyond knee. Right elbow remains planted. Show TOP position: back of hand lifted UP approximately 20 degrees relative to forearm with the tiny dumbbell, creating a clearly visible wrist extension angle; palm still down, not a palm-up wrist curl. Left hand lightly steadies forearm. Only wrist moves, no elbow curl or arm lift. No text no arrows. Square image."
+    },
+    {
+      "name": "neck_isometric_front_1",
+      "asset": "StrideApp/Assets.xcassets/neck_isometric_front_1.imageset/neck_isometric_front_1.png",
+      "posePrompt": "Gentle static front neck isometric: right palm at forehead, upright neutral head, no movement."
+    },
+    {
+      "name": "neck_isometric_back_1",
+      "asset": "StrideApp/Assets.xcassets/neck_isometric_back_1.imageset/neck_isometric_back_1.png",
+      "posePrompt": "Gentle static back neck isometric: right palm at rear skull above neck, head upright, no tilt."
+    },
+    {
+      "name": "neck_isometric_left_1",
+      "asset": "StrideApp/Assets.xcassets/neck_isometric_left_1.imageset/neck_isometric_left_1.png",
+      "posePrompt": "Gentle static left neck isometric: left palm at left temple above ear, head upright, no tilt."
+    },
+    {
+      "name": "neck_isometric_right_1",
+      "asset": "StrideApp/Assets.xcassets/neck_isometric_right_1.imageset/neck_isometric_right_1.png",
+      "posePrompt": "Gentle static right neck isometric: right palm at right temple above ear, head upright, no tilt."
+    },
+    {
+      "name": "thoracic_rotation_1",
+      "asset": "StrideApp/Assets.xcassets/thoracic_rotation_1.imageset/thoracic_rotation_1.png",
+      "posePrompt": "Quadruped thoracic rotation setup: left supporting palm under shoulder, both knees down, right fingertips behind ear, elbow down, neutral spine."
+    },
+    {
+      "name": "thoracic_rotation_2",
+      "asset": "StrideApp/Assets.xcassets/thoracic_rotation_2.imageset/thoracic_rotation_2.png",
+      "posePrompt": "Quadruped thoracic rotation opening: same left hand and both knees grounded, right elbow opens with upper chest rotation, hips stay square, no pulling on head."
+    }
+  ]
+}

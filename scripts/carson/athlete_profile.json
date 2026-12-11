@@ -1,0 +1,38 @@
+{
+  "name": "Carson Heppell",
+  "sources": [
+    "https://mauimarathon.com/"
+  ],
+  "goal_time": null,
+  "goal_type": "race",
+  "race_date": "2027-04-25",
+  "race_name": "Maui Marathon",
+  "race_type": "Marathon",
+  "account_id": "825f9687-6ad2-4d4d-b3f0-06ec974e8dba",
+  "start_date": "2026-11-02",
+  "recent_runs": "Reported easy 8 km at 5:55/km; approximate current frequency once weekly.",
+  "volume_note": "8 km is a working estimate from one reported run, not a measured weekly average; longest logged evidence is 8 km, comfortable 10 km is self-report.",
+  "beginner_mode": false,
+  "fitness_level": "beginner",
+  "schedule_notes": "One run weekly through Christmas; two core runs plus optional third afterward. No fixed weekdays. Strength self-managed 2\u20133 times weekly, not scheduled by Stride.",
+  "training_notes": "Outdoor only. Flexible Monday\u2013Sunday weeks; weekday slots are display placeholders. No speedwork until reassessment. Full-marathon readiness and goal time require review after consistent running.",
+  "goal_preferences": {
+    "status": "Aspirations, not validated race pace targets",
+    "primary": "Under 4 hours",
+    "stretch": "3:45"
+  },
+  "flexible_schedule": true,
+  "gym_days_per_week": 0,
+  "previous_injuries": "None reported",
+  "longest_recent_run": 8,
+  "running_days_per_week": 1,
+  "current_weekly_mileage": 8,
+  "reported_comfortable_distance_km": 10,
+  "pace_guidance": {
+    "easy": "6:10\u20136:50/km",
+    "long": "6:20\u20137:00/km",
+    "optional_recovery": "6:30\u20137:10/km",
+    "status": "Provisional coaching estimates; conversational effort overrides. Review after two outings.",
+    "race": "No race pace prescribed before readiness review; sub-4 and 3:45 remain aspirations."
+  }
+}

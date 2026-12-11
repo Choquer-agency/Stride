@@ -1,0 +1,1 @@
+Design-only background iteration: motion-smeared side-profile silhouette inspired by supplied red sports advertising reference, without text. More horizontal photographic blur, plus subtle 1.5px CSS background blur. Black variant is a monochrome CSS treatment of the same art. Existing code UI, controls, glass, dots, typography and theme toggle unchanged. Main app untouched.

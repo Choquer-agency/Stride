@@ -25,7 +25,12 @@ with day lines such as '- Monday: Easy Run - Total: 8 km'. Keep gym sessions on
 one line. Prefer replace_in_plan for small changes. update_plan replaces the
 entire active plan. Both edits set source=server_edit and trigger the existing
 phone card, 'Your coach updated your plan'; the athlete taps Apply. Give a clear
-change_note. Times are UTC unless explicitly labeled otherwise."""
+change_note. Times are UTC unless explicitly labeled otherwise.
+Bryce uses dumbbells in pounds per hand (5 lb minimum, 5 lb increments) and a
+20 kg barbell. Specify total barbell load including the bar, or label per-side
+plates explicitly. Give concrete numeric starting loads for weighted work; use
+5 lb per dumbbell for unknown light loads. Medicine balls stay below the ceiling
+(no overhead throws or slams)."""
 
 server = MCPServer(name="stride-coach", instructions=INSTRUCTIONS, version="2.0.0")
 

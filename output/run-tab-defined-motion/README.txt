@@ -1,0 +1,1 @@
+Design-only photographic motion refinement. Defined base sprint silhouette with separate horizontal long-exposure streaks, using the supplied reference as motion-treatment guidance. Uniform CSS blur removed. Same pose and Run UI layout, pill controls, dots, glass and theme toggle. Main app untouched.

@@ -1,0 +1,1 @@
+Design-only background pivot. Exact user-supplied abstract image, full-screen cover, no image generation or raster edits. Existing Run layout, glass, dot overlay, pill controls and theme toggle retained. Main app untouched.

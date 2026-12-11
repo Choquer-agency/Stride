@@ -35,7 +35,7 @@ struct CodableHRSample: Decodable { let t: Double; let bpm: Int }
 struct RunSpeedSample { let t: Double; let kmh: Double }
 '''
 code += (root/'Views/Run/Components/PaceBandGraphView.swift').read_text()
-code += (root/'Views/Run/Components/HeartRateGraphView.swift').read_text()
+code += (root/'Views/Run/Components/HeartRateGraphView.swift').read_text().split('struct RunReviewCharts:')[0]
 code += '''
 enum Kind { case warmup, work, float, cooldown }
 struct Segment { let kind: Kind }
@@ -81,7 +81,7 @@ summary = (root/'Views/Run/RunSummaryView.swift').read_text()
 assert 'private let appearance = RunLobbyAppearance.white' in summary
 assert '@AppStorage' not in summary
 assert 'StridePageBackdrop()' not in summary
-assert summary.count('appearanceOverride: .white') == 2
+assert 'RunReviewCharts(result: result, appearanceOverride: .white)' in summary
 with tempfile.TemporaryDirectory(prefix='stride-run-appearance-') as directory:
     path = Path(directory)/'main.swift'
     path.write_text(code)

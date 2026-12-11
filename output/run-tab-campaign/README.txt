@@ -1,0 +1,1 @@
+Design-only kinetic running-campaign background comparison: monochrome black/silver and scarlet/red/cream. Both use the unchanged code-rendered indoor Run tab layout, full pill controls, glass card, dot texture, connected-HR sample and working light/dark button beside BC. Background art only is generated. No main app modifications.

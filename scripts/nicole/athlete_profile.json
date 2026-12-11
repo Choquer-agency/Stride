@@ -1,0 +1,136 @@
+{
+  "athlete_name": "Nicole",
+  "race_type": "Half Marathon",
+  "race_date": "2027-01-17",
+  "race_name": "Maui Oceanfront Half Marathon (January 17, 2027)",
+  "goal_time": null,
+  "goal_type": "finish",
+  "fitness_level": "beginner",
+  "beginner_mode": true,
+  "start_date": "2026-10-19",
+  "current_weekly_mileage": null,
+  "longest_recent_run": 7,
+  "recent_race_times": "5 km in 26:45, described as comfortable; date unknown.",
+  "recent_runs": "7 km on October 14, 2026, hard but doable. Recent weekly running frequency and volume not confirmed.",
+  "running_days_per_week": 2,
+  "gym_days_per_week": 0,
+  "cross_train_days_per_week": 0,
+  "cross_train_modality": null,
+  "long_run_day": "Sunday",
+  "rest_days": [
+    "Monday"
+  ],
+  "double_days_allowed": false,
+  "flexible_schedule": true,
+  "strength_equipment": "Gym and weights; keep familiar symptom-free movements. No established working loads supplied.",
+  "previous_injuries": null,
+  "previous_experience": "Newer runner; Peloton twice weekly and one 30-minute gym session weekly. Mostly flat outdoor routes with minor hills; near-new running shoes.",
+  "postpartum_context": {
+    "birth_month": "2026-06",
+    "clearance": "Bryce confirmed cleared to run and good to proceed on October 15, 2026.",
+    "knee_status": "No current knee symptoms reported.",
+    "delivery_details": "Not provided"
+  },
+  "plan_status": "Coach-authored review draft; not attached to an account.",
+  "unknowns": [
+    "Recent consistent weekly running volume",
+    "Date and context of 26:45 5K",
+    "Nicole account identity",
+    "Nicole\u2019s preferred race goal (finish comfortably is the working assumption)"
+  ],
+  "optional_third_run_in_week_notes": true,
+  "training_notes": "Two core run cards each week (easy plus long), with the optional middle session assigned by week and described in week notes. Weeks 1\u20134: 30-minute Peloton Strength only. Weeks 5\u20138 alternate 3 km easy run, 30-minute strength, 3 km easy run, 30-minute strength. Weeks 9\u201313: optional easy runs only, 4/3/4/3/2 km respectively. No either/or choices, cycling, or separate additional gym session. Start with 4 km easy, optional 30-minute Peloton Strength, and up to 8 km long; 7 km is acceptable for the first long outing if the recent hard 7 km has not become comfortable. Progress only after comfortable sessions and normal 24\u201348-hour recovery. Hold/reduce the long run when introducing a third running day rather than increase frequency and distance together. If two-run weeks persist and long outings are difficult, review the progression and run/walk race strategy instead of forcing targets. Flexible Monday\u2013Sunday weeks just like Michelle: suggested days are placeholders; sessions may move within the week. Prefer a non-running day between runs and avoid three consecutive running days. No carryover or catch-up workouts. Provisional starting pace guides: easy 6:30\u20137:30/km; long and optional easy run 6:45\u20137:45/km. No speedwork. Easy/long RPE 3\u20134 with full sentences; optional run RPE 2\u20133. Comfortable conversation overrides the numbers: slower or walking is welcome. Reassess after the first runs; no fixed race finish time. Clearance confirmed by Bryce, no current knee issues. Follow existing postpartum clinical guidance; stop and seek advice for concerning pain or pelvic symptoms. Reassess after two weeks and in December. Keep recovery weeks 4, 7 and 10, a conditional 15 km or 2-hour peak, and a two-week taper. Finish comfortably is the working goal, pending Nicole's own preference; no promised finish time.",
+  "goal_confirmation": "Finish comfortably is the working planning assumption, not a target explicitly confirmed by Nicole; no finish-time target provided.",
+  "schedule_support": "Two core runs plus an optional session assigned by week. No cycling or separate gym session. All dates move within the current week; aim for 24\u201348 hours between runs, without cramming missed sessions.",
+  "optional_strength_days_per_week": 1,
+  "optional_middle_session": "Assigned by week, still optional: weeks 1\u20134 Peloton Strength 30 min; week 5 easy run 3 km; week 6 Peloton Strength 30 min; week 7 easy run 3 km; week 8 Peloton Strength 30 min; weeks 9\u201313 easy runs 4, 3, 4, 3, 2 km. No either/or choices, cycling, or extra gym sessions.",
+  "starting_reference": "First week: 4 km easy / optional 30-minute Peloton Strength / up to 8 km long. First long outing may finish at 7 km if needed.",
+  "optional_session_by_week": {
+    "1": {
+      "type": "peloton_strength",
+      "optional": true,
+      "run_km": 0,
+      "peloton_strength_minutes": 30
+    },
+    "2": {
+      "type": "peloton_strength",
+      "optional": true,
+      "run_km": 0,
+      "peloton_strength_minutes": 30
+    },
+    "3": {
+      "type": "peloton_strength",
+      "optional": true,
+      "run_km": 0,
+      "peloton_strength_minutes": 30
+    },
+    "4": {
+      "type": "peloton_strength",
+      "optional": true,
+      "run_km": 0,
+      "peloton_strength_minutes": 30
+    },
+    "5": {
+      "type": "easy_run",
+      "optional": true,
+      "run_km": 3,
+      "peloton_strength_minutes": 0
+    },
+    "6": {
+      "type": "peloton_strength",
+      "optional": true,
+      "run_km": 0,
+      "peloton_strength_minutes": 30
+    },
+    "7": {
+      "type": "easy_run",
+      "optional": true,
+      "run_km": 3,
+      "peloton_strength_minutes": 0
+    },
+    "8": {
+      "type": "peloton_strength",
+      "optional": true,
+      "run_km": 0,
+      "peloton_strength_minutes": 30
+    },
+    "9": {
+      "type": "easy_run",
+      "optional": true,
+      "run_km": 4,
+      "peloton_strength_minutes": 0
+    },
+    "10": {
+      "type": "easy_run",
+      "optional": true,
+      "run_km": 3,
+      "peloton_strength_minutes": 0
+    },
+    "11": {
+      "type": "easy_run",
+      "optional": true,
+      "run_km": 4,
+      "peloton_strength_minutes": 0
+    },
+    "12": {
+      "type": "easy_run",
+      "optional": true,
+      "run_km": 3,
+      "peloton_strength_minutes": 0
+    },
+    "13": {
+      "type": "easy_run",
+      "optional": true,
+      "run_km": 2,
+      "peloton_strength_minutes": 0
+    }
+  },
+  "pace_guidance": {
+    "status": "Provisional starting guides; not established from a current easy-run assessment.",
+    "easy": "6:30\u20137:30/km",
+    "long": "6:45\u20137:45/km",
+    "optional_easy": "6:45\u20137:45/km",
+    "race": "Start at the long-run guide only if comfortable; adjust by effort, no finish-time target.",
+    "override": "Full-sentence conversation and recovery take priority; go slower or walk as needed. Reassess after early runs."
+  }
+}

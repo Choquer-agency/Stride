@@ -1,0 +1,213 @@
+{
+  "date": "2026-10-02",
+  "scope": "Existing female catalog only; visual audit, no original images replaced.",
+  "image_count": 43,
+  "exercise_count": 22,
+  "limitations": "Still images cannot verify muscle activation, movement control, loading or individual suitability. Apparent alignment depends on camera angle; no professional certification claimed.",
+  "references": [
+    "exercise-image-brief.md",
+    "https://www.acefitness.org/resources/everyone/exercise-library/14/bird-dog/",
+    "https://www.southtees.nhs.uk/resources/the-clam/"
+  ],
+  "exercises": [
+    {
+      "exercise": "back_squat",
+      "images": [
+        "female_back_squat_1.png",
+        "female_back_squat_2.png",
+        "female_back_squat_3.png"
+      ],
+      "assessment": "clarify",
+      "observation": "Standing frame appears extended at lower back; use a clearer side view with ribs over pelvis. Bottom position broadly plausible."
+    },
+    {
+      "exercise": "barbell_rdl",
+      "images": [
+        "female_barbell_rdl_1.png",
+        "female_barbell_rdl_2.png"
+      ],
+      "assessment": "correct",
+      "observation": "Lowered frame resembles a deadlift more than a clear RDL. Show hips moving back, a soft consistent knee bend and bar close to legs."
+    },
+    {
+      "exercise": "bird_dog",
+      "images": [
+        "female_bird_dog_1.png",
+        "female_bird_dog_2.png"
+      ],
+      "assessment": "correct",
+      "observation": "Extended frame shows forward gaze and apparent lumbar extension. Show head aligned with spine and heel no higher than hip."
+    },
+    {
+      "exercise": "box_step_up",
+      "images": [
+        "female_box_step_up_1.png",
+        "female_box_step_up_2.png",
+        "female_box_step_up_3.png"
+      ],
+      "assessment": "clarify",
+      "observation": "Positions plausible; box height and camera change between frames. Keep equipment and view consistent."
+    },
+    {
+      "exercise": "bulgarian_split_squat",
+      "images": [
+        "female_bulgarian_split_squat_1.png",
+        "female_bulgarian_split_squat_2.png"
+      ],
+      "assessment": "clarify",
+      "observation": "First frame is already lowered. Add a clear tall start; bottom position broadly plausible."
+    },
+    {
+      "exercise": "clamshells",
+      "images": [
+        "female_clamshells_1.png",
+        "female_clamshells_2.png"
+      ],
+      "assessment": "correct",
+      "observation": "No clear open-knee endpoint. Show upper knee lifting while feet remain together and pelvis stays stacked."
+    },
+    {
+      "exercise": "copenhagen_plank",
+      "images": [
+        "female_copenhagen_plank_1.png"
+      ],
+      "assessment": "correct",
+      "observation": "Hips appear below shoulder-to-supported-ankle line; lower-foot separation and forearm contact unclear. Use clearer side view with lifted hips."
+    },
+    {
+      "exercise": "db_split_squat",
+      "images": [
+        "female_db_split_squat_1.png",
+        "female_db_split_squat_2.png"
+      ],
+      "assessment": "correct",
+      "observation": "Both frames show lowered positions. Replace first with raised starting stance."
+    },
+    {
+      "exercise": "dead_bug",
+      "images": [
+        "female_dead_bug_1.png",
+        "female_dead_bug_2.png"
+      ],
+      "assessment": "clarify",
+      "observation": "Opposite arm and leg extension plausible; extended shoe clipped. Frame full limbs. Still image cannot establish lumbar contact."
+    },
+    {
+      "exercise": "goblet_squat",
+      "images": [
+        "female_goblet_squat_1.png",
+        "female_goblet_squat_2.png"
+      ],
+      "assessment": "clarify",
+      "observation": "Dumbbell grip does not clearly show palms supporting underside of upper head. Squat depth itself is not an error."
+    },
+    {
+      "exercise": "hip_flexor_stretch",
+      "images": [
+        "female_hip_flexor_stretch_1.png"
+      ],
+      "assessment": "clarify",
+      "observation": "Half-kneeling position plausible; side view and pelvic-tuck cue would better distinguish hip stretch from back extension."
+    },
+    {
+      "exercise": "landmine_press",
+      "images": [
+        "female_landmine_press_1.png",
+        "female_landmine_press_2.png"
+      ],
+      "assessment": "correct",
+      "observation": "Pressing arm changes between frames; preserve same arm, stance, anchor and camera across one repetition."
+    },
+    {
+      "exercise": "landmine_rotation",
+      "images": [
+        "female_landmine_rotation_1.png",
+        "female_landmine_rotation_2.png",
+        "female_landmine_rotation_3.png"
+      ],
+      "assessment": "correct",
+      "observation": "Anchor location and apparent bar geometry change across frames; no clear matching left/right arc. Rebuild a consistent sequence showing intended rotation variant."
+    },
+    {
+      "exercise": "med_ball_russian_twist",
+      "images": [
+        "female_med_ball_russian_twist_1.png",
+        "female_med_ball_russian_twist_2.png"
+      ],
+      "assessment": "acceptable_visible",
+      "observation": "Seated feet-grounded rotation plausible. Still image cannot establish control or which spinal segments move."
+    },
+    {
+      "exercise": "plank",
+      "images": [
+        "female_plank_1.png"
+      ],
+      "assessment": "correct",
+      "observation": "Neck lifted and apparent lumbar hollow; make neutral head, rib/pelvis alignment and straight body line clearer."
+    },
+    {
+      "exercise": "pull_ups",
+      "images": [
+        "female_pull_ups_1.png",
+        "female_pull_ups_2.png"
+      ],
+      "assessment": "clarify",
+      "observation": "Body positions broadly plausible, but wall-mounted bar drops vertically between frames. Keep fixed equipment constant."
+    },
+    {
+      "exercise": "side_plank",
+      "images": [
+        "female_side_plank_1.png",
+        "female_side_plank_abduction_1.png",
+        "female_side_plank_abduction_2.png"
+      ],
+      "assessment": "clarify",
+      "observation": "Head tilted; show neutral head alignment. Staggered feet are a valid variation."
+    },
+    {
+      "exercise": "side_plank_abduction",
+      "images": [
+        "female_side_plank_abduction_1.png",
+        "female_side_plank_abduction_2.png"
+      ],
+      "assessment": "clarify",
+      "observation": "Leg lift plausible; head tilt and camera obscure stacked pelvis. Show neutral neck and clearer side view."
+    },
+    {
+      "exercise": "single_leg_balance_reach",
+      "images": [
+        "female_single_leg_balance_reach_1.png",
+        "female_single_leg_balance_reach_2.png"
+      ],
+      "assessment": "clarify",
+      "observation": "Hip hinge plausible; gaze forward extends neck. Prefer gaze toward floor and softly bent support knee."
+    },
+    {
+      "exercise": "single_leg_calf_raise",
+      "images": [
+        "female_single_leg_calf_raise_1.png",
+        "female_single_leg_calf_raise_2.png"
+      ],
+      "assessment": "correct",
+      "observation": "Second frame has flat foot rather than heel-raised endpoint; step setup also changes. Show actual rise onto forefoot."
+    },
+    {
+      "exercise": "single_leg_glute_bridge",
+      "images": [
+        "female_single_leg_glute_bridge_1.png",
+        "female_single_leg_glute_bridge_2.png"
+      ],
+      "assessment": "acceptable_visible",
+      "observation": "Raised position approximately aligns shoulder, hip and bent knee. Cannot confirm bracing or level pelvis from side view."
+    },
+    {
+      "exercise": "suitcase_carry",
+      "images": [
+        "female_suitcase_carry_1.png",
+        "female_suitcase_carry_2.png"
+      ],
+      "assessment": "clarify",
+      "observation": "Tall unilateral carry plausible. Two almost identical frames do not clearly demonstrate walking sequence."
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+Design-only refinement of the approved red/black side-profile direction. Same background portrait edited for a visible sprinting arm/hand beside face and slightly stronger horizontal motion blur. Black treatment remains CSS monochrome. Code UI and layout unchanged; main app untouched.
