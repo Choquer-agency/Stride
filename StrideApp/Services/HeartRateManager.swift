@@ -162,6 +162,14 @@ final class HeartRateManager: NSObject, ObservableObject {
         currentBPM = nil
     }
 
+    #if DEBUG && targetEnvironment(simulator)
+    func seedScreenshotReadings(elapsed: Int) {
+        samplingStart = Date().addingTimeInterval(-Double(elapsed))
+        samples = (0..<elapsed).map { Sample(t: Double($0), bpm: 124 + Int(sin(Double($0) / 5) * 5)) }
+        currentBPM = 124
+    }
+    #endif
+
     /// Rebase to the actual phase start, preserving delays before the first reading.
     func samples(since start: Date) -> [Sample] {
         guard let samplingStart else { return [] }

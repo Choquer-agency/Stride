@@ -1,0 +1,48 @@
+{
+  "scope": {
+    "from": "2026-12-14",
+    "through": "2027-01-17",
+    "requestedThrough": "2027-01-12",
+    "sessions": 43,
+    "states": 172,
+    "images": 247
+  },
+  "gaps": [
+    {
+      "date": "2026-12-20",
+      "workout": "Long Run \u00b7 32 km",
+      "finding": "Optional faster final 3 km is prose only; no automatic target change."
+    },
+    {
+      "date": "2026-12-27",
+      "workout": "Long Run with MP Block \u00b7 30 km",
+      "finding": "12 km easy \u2192 15 km at 5:20/km \u2192 3 km easy is not parsed into steps. Conditional final 5 km at 5:10/km also has no distinct screen."
+    },
+    {
+      "date": "2026-12-30",
+      "workout": "Marathon-Pace Repeats",
+      "finding": "Base 5:20/km steps work. The conditional 5:10/km alternative is not selected automatically."
+    },
+    {
+      "date": "2027-01-10",
+      "workout": "Long Run \u00b7 14 km",
+      "finding": "The prescribed final 2 km at 5:20/km is not recognized as a separate step."
+    },
+    {
+      "date": "2027-01-13",
+      "workout": "Easy Run with MP Touch \u00b7 7 km",
+      "finding": "4 km easy \u2192 2 km at 5:20/km \u2192 1 km easy is not parsed into steps. Extra race-week coverage."
+    },
+    {
+      "date": "2027-01-17",
+      "workout": "Race",
+      "finding": "Opening-pace guidance, optional late acceleration and heat adjustments remain written instructions rather than automatic phases. Extra race-week coverage."
+    },
+    {
+      "date": "All gym days",
+      "workout": "Gym contrast from the white lobby",
+      "finding": "Working-load text and the status bar can inherit black text on the dark gym background; inspect the weight screens. Captured as-is, not corrected in the review."
+    }
+  ],
+  "note": "Real SwiftUI screens with actual plan parsing. Live readings are simulated. Repeated easy screens and identical gym exercises are shared. All structured run reps are retained. Five extra race-week days included."
+}

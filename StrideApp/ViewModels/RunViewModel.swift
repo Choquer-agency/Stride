@@ -711,6 +711,57 @@ class RunViewModel: ObservableObject {
         }
     }
 
+    #if DEBUG && targetEnvironment(simulator)
+    func configureScreenshotVariation(_ screen: String) {
+        if screen == "run-paused" { isPaused = true }
+        if screen == "run-finished" { intervalComplete = true }
+        if screen.hasPrefix("nudge") {
+            paceNudgeTooFast = screen.contains("fast")
+            paceNudgeLevel = screen.contains("strong") ? 2 : 1
+            if let range = currentStepTarget.paceRange {
+                let pace = paceNudgeTooFast ? max(180, range.min - 40) : range.max + 40
+                currentPace = String(format: "%d:%02d", Int(pace) / 60, Int(pace) % 60)
+                speedKmh = 3600 / pace
+                paceZone = paceNudgeTooFast ? .tooFast : .tooSlow
+            }
+        }
+    }
+    /// Deterministic review fixtures: production parsing/target resolution, no provider or clock.
+    var screenshotSteps: [IntervalSegment] {
+        intervalSegments.isEmpty ? progressionSegments : intervalSegments
+    }
+    func configureScreenshot(workout: Workout, step: Int) {
+        isPaused = false
+        loadPlannedWorkout(workout)
+        let steps = screenshotSteps
+        let index = max(0, min(step, steps.count - 1))
+        let prefix = steps.prefix(index)
+        let priorDistance = prefix.reduce(0.0) { $0 + ($1.distanceKm ?? (($1.durationSec ?? 0) / 375)) }
+        if !steps.isEmpty {
+            let segment = steps[index]
+            if !intervalSegments.isEmpty { intervalIndex = index }
+            else { progressionIndex = index }
+            applyIntervalPace(segment)
+            targetPaceDescription = segment.paceText
+            intervalPhaseDistanceDone = (segment.distanceKm ?? 0) * 0.35
+            intervalPhaseRemaining = (segment.durationSec ?? 0) * 0.65
+            distance = priorDistance + (segment.distanceKm ?? ((segment.durationSec ?? 0) / 375)) * 0.35
+        } else { distance = min(3.2, (workout.distanceKm ?? 5) * 0.4) }
+        let range = currentStepTarget.paceRange
+        let pace = range.map { ($0.min + $0.max) / 2 } ?? 375
+        elapsedTime = distance * pace
+        currentPace = String(format: "%d:%02d", Int(pace) / 60, Int(pace) % 60)
+        speedKmh = 3600 / pace
+        heartRate = range.map { $0.min < 335 ? 164 : 141 } ?? 150
+        hrSourceConnected = true
+        paceZone = range == nil ? .noTarget : .onPace
+        paceGraphPaces = (0..<70).map { pace + sin(Double($0) / 4) * 4 }
+        paceGraphHeartRates = (0..<70).map { heartRate + Int(sin(Double($0) / 8) * 4) }
+        paceGraphDistances = (0..<70).map { Double($0) * 500 / 69 }
+        kilometerSplits = []
+    }
+    #endif
+
     /// Snapshot the current run state into a RunResult for the summary screen.
     func buildRunResult() -> RunResult {
         let avgPace: Double = distance > 0 ? elapsedTime / distance : 0

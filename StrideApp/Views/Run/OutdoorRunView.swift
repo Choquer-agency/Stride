@@ -66,6 +66,14 @@ struct OutdoorRunView: View {
         .navigationBarHidden(true)
         .preferredColorScheme(.dark)
         .onAppear {
+            #if DEBUG && targetEnvironment(simulator)
+            if ProcessInfo.processInfo.arguments.contains("--workout-screenshot-review") {
+                viewport = .camera(center: CLLocationCoordinate2D(latitude: 20.889, longitude: -156.473), zoom: 14, bearing: 0, pitch: 45)
+                    .padding(.top, 330)
+                showCountdown = false
+                return
+            }
+            #endif
             if ProcessInfo.processInfo.arguments.contains("--runview-demo-outdoor") {
                 viewport = .camera(center: CLLocationCoordinate2D(latitude: 49.2827, longitude: -123.1207), zoom: 16, bearing: 22, pitch: 45)
                     .padding(.top, 330)

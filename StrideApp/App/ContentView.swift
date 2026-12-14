@@ -5,6 +5,18 @@ struct ContentView: View {
     @EnvironmentObject private var authService: AuthService
 
     var body: some View {
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("--workout-screenshot-review") {
+            WorkoutScreenshotReview()
+        } else {
+            standardContent
+        }
+        #else
+        standardContent
+        #endif
+    }
+
+    private var standardContent: some View {
         Group {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--runview-demo-plan") {

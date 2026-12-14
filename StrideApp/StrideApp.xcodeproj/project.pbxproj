@@ -754,6 +754,7 @@
 		5C3A0A2B8DB94941977C2726 /* PaceNudgeEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 262DF1CD02FD45C8A1252554 /* PaceNudgeEngine.swift */; };
 		9EE6FA7B58DD424EAFCF28AD /* PaceNudgeSettingsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11B230CD3C7D4B0489A7119E /* PaceNudgeSettingsSection.swift */; };
 		39B6699FED7A4909A686782C /* PaceNudgeOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C39923E4A3543CCACA2DC04 /* PaceNudgeOverlay.swift */; };
+		02C75570A07D4FE493F07FEC /* WorkoutScreenshotReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11F46ECB9C9D4DEEBAFC969F /* WorkoutScreenshotReview.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1527,6 +1528,7 @@
 		262DF1CD02FD45C8A1252554 /* PaceNudgeEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaceNudgeEngine.swift; sourceTree = "<group>"; };
 		11B230CD3C7D4B0489A7119E /* PaceNudgeSettingsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaceNudgeSettingsSection.swift; sourceTree = "<group>"; };
 		1C39923E4A3543CCACA2DC04 /* PaceNudgeOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaceNudgeOverlay.swift; sourceTree = "<group>"; };
+		11F46ECB9C9D4DEEBAFC969F /* WorkoutScreenshotReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutScreenshotReview.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1874,6 +1876,7 @@
 			children = (
 				477D1E4B786F41DE35057C6A /* AppDelegate.swift */,
 				E32C01B6F36085FA2560AA9F /* ContentView.swift */,
+				11F46ECB9C9D4DEEBAFC969F /* WorkoutScreenshotReview.swift */,
 				4606D673C404874E395422F9 /* StrideApp.swift */,
 				F9EB90E244CCD02B0D2F1B2C /* Theme.swift */,
 			);
@@ -3235,6 +3238,7 @@
 				002BDC66CC0558A828A73A77 /* ConflictResolutionView.swift in Sources */,
 				9D150224225CD30413662045 /* ConnectGarminView.swift in Sources */,
 				10143AC5EB7956C398B154B5 /* ContentView.swift in Sources */,
+				02C75570A07D4FE493F07FEC /* WorkoutScreenshotReview.swift in Sources */,
 				DEB4E1DCDBC42112134F1AE9 /* DailyRunLogView.swift in Sources */,
 				0DD25B3224EA0635C3450C96 /* DayCardView.swift in Sources */,
 				2A56BC7FDC01A53CA022751A /* DeepLinkRouter.swift in Sources */,

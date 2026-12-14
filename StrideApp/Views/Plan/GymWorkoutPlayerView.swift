@@ -10,6 +10,11 @@ struct GymWorkoutPlayerView: View {
     /// Called once when the athlete finishes the whole session.
     let onFinished: (_ summary: String) -> Void
 
+    #if DEBUG && targetEnvironment(simulator)
+    var screenshotStageIndex: Int? = nil
+    var screenshotPreview = false
+    #endif
+
     @ObservedObject private var heartRate = HeartRateManager.shared
 
     @Environment(\.dismiss) private var dismiss
@@ -89,6 +94,27 @@ struct GymWorkoutPlayerView: View {
                 }
         }
         .onAppear {
+            #if DEBUG && targetEnvironment(simulator)
+            if let index = screenshotStageIndex {
+                stages = GymSessionModel.stages(fromPrescription: workout.details ?? workout.title)
+                stageIndex = min(index, stages.count)
+                prefillWeights()
+                prepareStage()
+                showSkiPreview = screenshotPreview
+                let elapsed = min(45, max(1, remainingSeconds / 3))
+                stageStartedAt = Date().addingTimeInterval(-Double(elapsed))
+                skiBlockStartedAt = stageStartedAt
+                if stages.indices.contains(stageIndex), stages[stageIndex].exerciseName.hasPrefix("SkiErg") {
+                    var start = stageIndex
+                    while start > 0 && stages[start - 1].exerciseName.hasPrefix("SkiErg") { start -= 1 }
+                    skiBlockDuration = stages.dropFirst(start).prefix { $0.exerciseName.hasPrefix("SkiErg") }
+                        .reduce(0) { $0 + stageSeconds($1) }
+                }
+                remainingSeconds = max(0, remainingSeconds - min(remainingSeconds / 3, 45))
+                heartRate.seedScreenshotReadings(elapsed: elapsed)
+                return
+            }
+            #endif
             heartRate.startScanning(owner: "gym")
             UIApplication.shared.isIdleTimerDisabled = true
             guard !didInitialize else { return }
@@ -113,6 +139,9 @@ struct GymWorkoutPlayerView: View {
             saveCheckpoint()
         }
         .onDisappear {
+            #if DEBUG && targetEnvironment(simulator)
+            if screenshotStageIndex != nil { return }
+            #endif
             UIApplication.shared.isIdleTimerDisabled = false
             pauseTimer()
             heartRate.stopAndDisconnect(owner: "gym")

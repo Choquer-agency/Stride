@@ -92,6 +92,9 @@ struct RunSummaryView: View {
             .background(appearance.background.opacity(0.96))
         }
         .onAppear {
+            #if DEBUG && targetEnvironment(simulator)
+            if ProcessInfo.processInfo.arguments.contains("--workout-screenshot-review") { return }
+            #endif
             guard !coachVM.isGenerating && coachVM.coachText.isEmpty && coachVM.error == nil else { return }
             // A free run has no prescribed shoe. Ask the athlete to choose when
             // several pairs exist instead of silently logging the default pair.

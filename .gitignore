@@ -34,3 +34,6 @@ htmlcov/
 
 # Node
 node_modules/
+
+# Rebuilt from versioned native screenshot review assets
+/output/workout-review-20261214/all-screenshots.zip
