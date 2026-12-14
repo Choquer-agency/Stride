@@ -333,7 +333,11 @@ class RunViewModel: ObservableObject {
     }
 
     func stepTarget(_ segment: IntervalSegment) -> WorkoutStepTarget {
-        if isStrideWorkout, segment.paceText == "easy", let plannedPaceDescription {
+        if isStrideWorkout, case .work = segment.kind {
+            // Express the existing fast/relaxed stride cue as an actionable effort rating.
+            return WorkoutStepTarget(text: "RPE 8/10 · Fast and relaxed · Not a sprint")
+        }
+        if isStrideWorkout, ["easy", "Get ready for a stride"].contains(segment.paceText), let plannedPaceDescription {
             return WorkoutStepTarget(text: plannedPaceDescription)
         }
         return WorkoutStepTarget(text: segment.paceText)
@@ -362,13 +366,29 @@ class RunViewModel: ObservableObject {
     }
 
     var nextStepPreview: String? {
+        if isStrideWorkout {
+            // Recovery already has the single prominent next-stride countdown.
+            guard !intervalComplete, let current = currentIntervalSegment,
+                  case .work = current.kind, let next = nextIntervalSegment else { return nil }
+            let seconds = Int(next.durationSec ?? 0)
+            return String(format: "Next: %d:%02d easy recovery", seconds / 60, seconds % 60)
+        }
         let next: IntervalSegment?
         if isIntervalWorkout { next = intervalComplete ? nil : nextIntervalSegment }
         else { next = progressionIndex + 1 < progressionSegments.count ? progressionSegments[progressionIndex + 1] : nil }
         guard let next else { return nil }
+        let label: String
+        switch next.kind {
+        case .warmup: label = "Warm-up"
+        case .work(let rep, let total): label = "Rep \(rep)/\(total)"
+        case .float: label = "Recovery"
+        case .cooldown: label = "Cool-down"
+        }
         let amount = next.distanceKm.map { String(format: "%g km", $0) }
-            ?? next.durationSec.map { String(format: "%g sec", $0) } ?? ""
-        return "Next: \(next.displayLabel) - \(amount) - \(stepTarget(next).display)"
+            ?? next.durationSec.map { String(format: "%d:%02d", Int($0) / 60, Int($0) % 60) } ?? ""
+        let target = stepTarget(next)
+        let guidance = target.pace?.replacingOccurrences(of: " min/km", with: " /km") ?? target.display
+        return "Next: \(label) · \(amount) · \(guidance)"
     }
 
     // MARK: - Pace Zone & Progress (live target comparison)

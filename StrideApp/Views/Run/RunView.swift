@@ -231,14 +231,11 @@ struct RunView: View {
                     .font(.runEyebrow(14))
                     .foregroundStyle(Color.heartRatePink)
             }
-            if let remaining = viewModel.currentStepRemaining {
+            if !viewModel.isStrideWorkout, let remaining = viewModel.currentStepRemaining {
                 Text(remaining).font(.runEyebrow(14))
             }
             if let next = viewModel.nextStepPreview {
                 Text(next).font(.inter(size: 12)).multilineTextAlignment(.center)
-            }
-            if let direction = speedGuidanceDirection {
-                Text("\(direction) | \(speedGuidanceCountdown)").font(.runEyebrow(14))
             }
         }
         .frame(maxWidth: .infinity)
@@ -246,38 +243,25 @@ struct RunView: View {
 
     private func targetPrescription(_ target: WorkoutStepTarget, color: Color) -> some View {
         VStack(spacing: 2) {
-            Text(target.speed.map { "TARGET \($0)" } ?? "TARGET EFFORT")
+            Text(target.headline)
                 .font(.barlowCondensed(size: 28, weight: .semibold))
                 .lineLimit(1).minimumScaleFactor(0.7)
-            Text(target.pace ?? target.display)
-                .font(.inter(size: 17, weight: .semibold))
-                .multilineTextAlignment(.center)
+            if let cue = target.cue {
+                Text(cue)
+                    .font(.inter(size: 17, weight: .semibold))
+                    .multilineTextAlignment(.center)
+            }
         }
         .foregroundStyle(color)
         .accessibilityElement(children: .combine)
     }
 
-    private var speedGuidanceDirection: String? {
-        guard viewModel.targetPaceMinSec != nil, viewModel.targetPaceMaxSec != nil else { return nil }
-        switch viewModel.paceZone {
-        case .slightlySlow, .tooSlow: return "INCREASE SPEED"
-        case .slightlyFast, .tooFast: return "DECREASE SPEED"
-        case .onPace, .noTarget: return nil
-        }
-    }
-
-    private var speedGuidanceCountdown: String {
-        let remaining = max(0, Int(ceil(600 - (viewModel.elapsedTime - (viewModel.paceGuidanceStartedAt ?? viewModel.elapsedTime)))))
-        if remaining == 600 { return "10M" }
-        return String(format: "%d:%02d", remaining / 60, remaining % 60)
-    }
-
     private var indoorStrideCue: String? {
         if let count = viewModel.stridePreparationCountdown {
-            return "STRIDE IN \(count) - FAST, RELAXED, ABOUT 80% EFFORT"
+            return "STRIDE IN \(count)"
         }
         if let meters = viewModel.strideApproachMeters {
-            return "STRIDES START IN \(meters) M - BUILD SPEED SMOOTHLY"
+            return "STRIDES START IN \(meters) M"
         }
         if let seconds = viewModel.secondsToNextStride {
             return "NEXT STRIDE IN \(formatCountdownShort(Double(seconds)))"
@@ -352,11 +336,6 @@ struct RunView: View {
                             }
                         }
 
-                        if let remaining = viewModel.currentStepRemaining {
-                            Text(remaining)
-                                .font(.inter(size: 15, weight: .medium))
-                                .foregroundStyle(intervalFg)
-                        }
                         targetPrescription(viewModel.currentStepTarget, color: intervalFg)
 
                         VStack(spacing: 4) {

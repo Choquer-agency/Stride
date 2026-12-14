@@ -1,5 +1,7 @@
 # Native workout screen review — December 14, 2026
 
+**Updated after feedback:** `pace-first/review-standalone.html` shows eight revised pace-first screens. The full gallery below is the earlier baseline.
+
 Open `gallery-standalone.html` for the portable, self-contained review. Search by date, workout, exercise or target; select a screen category; page through all 172 states or use Show all matches. Click a screenshot to enlarge it. Long screens have a scrolled-view toggle. `screenshots/` holds 247 original 1206 × 2622 PNG captures. `manifest.json` maps every state to its scheduled workouts. `coverage-audit.json` records guidance gaps found during capture.
 
 Scope: 38 sessions from December 14 through January 12 (30 days inclusive), plus five more sessions through the January 17 race: 43 sessions total. Identical continuous-run layouts and identical gym exercise/load/side/duration screens are shared across dates; structured run repetitions are all retained. Gym round/set-number-only changes share their exercise screen. The schedule includes the real prescriptions even when the parser did not generate their expected phases.

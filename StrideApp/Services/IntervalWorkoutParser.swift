@@ -74,8 +74,25 @@ struct WorkoutStepTarget {
         return (range.min == range.max ? String(format: "%.1f", fast) : String(format: "%.1f-%.1f", slow, fast)) + " km/h"
     }
 
+    /// Runner-facing target: pace first, or a clearly quantified effort.
+    var headline: String {
+        if let pace { return "TARGET " + pace.replacingOccurrences(of: " min/km", with: " /km").replacingOccurrences(of: "-", with: "–") }
+        if let range = text.range(of: #"(?i)RPE\s*\d+(?:\s*[-–]\s*\d+)?(?:/10)?"#, options: .regularExpression) {
+            let effort = String(text[range]).uppercased()
+            return "TARGET " + effort + (effort.contains("/10") ? "" : "/10")
+        }
+        return "TARGET EFFORT"
+    }
+
+    var cue: String? {
+        guard pace == nil else { return nil }
+        let remainder = text.replacingOccurrences(of: #"(?i)RPE\s*\d+(?:\s*[-–]\s*\d+)?(?:/10)?"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: " ·—-")))
+        return remainder.isEmpty ? nil : remainder
+    }
+
     var display: String {
-        if let speed, let pace { return "\(speed) | \(pace)" }
+        if let pace { return pace }
         let effort = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return effort.isEmpty ? "Run by feel" : effort
     }

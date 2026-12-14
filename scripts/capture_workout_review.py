@@ -6,6 +6,7 @@ parser.add_argument('--device',default='BC3D1A8B-7682-490A-AB47-C4C76339641D')
 parser.add_argument('--output',default='output/workout-review-20261214')
 parser.add_argument('--start',type=int,default=0)
 parser.add_argument('--refresh-gym',action='store_true')
+parser.add_argument('--ids',default='')
 args=parser.parse_args()
 out=Path(args.output).resolve();shots=out/'screenshots';shots.mkdir(parents=True,exist_ok=True)
 def sim(*cmd):
@@ -15,7 +16,9 @@ manifest=json.loads((container/'Documents/screenshot-manifest.json').read_text()
 (out/'manifest.json').write_text(json.dumps(manifest,indent=2))
 screens=manifest['screens']
 print(f'{len(screens)} native screen states across {len(manifest["schedule"])} scheduled sessions',flush=True)
+selected_ids={int(x) for x in args.ids.split(',') if x}
 for item in screens:
+ if selected_ids and item['id'] not in selected_ids: continue
  if item['id']<args.start: continue
  if args.refresh_gym and not (item['screen'].startswith('gym') or item['screen']=='run-finished'): continue
  (container/'Documents/screenshot-request.txt').write_text(f'{item["id"]}:top:{time.time()}')

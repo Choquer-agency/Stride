@@ -45,6 +45,7 @@ struct Model {
     var currentIntervalSegment: Segment? = nil
     var isPaused = false
     var isIntervalWorkout = false
+    var isStrideWorkout = false
     var currentStepTarget = WorkoutStepTarget(text: "6:00-6:30/km")
     var currentStepRemaining: String? = "1.50 km left in step"
     var nextStepPreview: String? = "Next: REP 1 OF 1 - 10 km - RPE 8"
