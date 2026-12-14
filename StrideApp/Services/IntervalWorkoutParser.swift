@@ -14,24 +14,10 @@ struct IntervalSegment: Equatable {
     let distanceKm: Double?     // distance phase (warm-up, cool-down)
     let paceText: String        // "6:00–6:30", "4:45–5:00", "easy"
 
-    /// Target pace bounds in sec/km when paceText is a M:SS–M:SS range.
+    /// Target pace bounds in sec/km, including the guidance tolerance for a single pace.
     var paceBounds: (min: Double, max: Double)? {
-        let normalized = paceText.lowercased()
-            .replacingOccurrences(of: "/km", with: "")
-            .replacingOccurrences(of: "per km", with: "")
-            .replacingOccurrences(of: "-", with: "\u{2013}")
-            .trimmingCharacters(in: .whitespaces)
-        let parts = normalized.split(separator: "\u{2013}")
-        guard let first = parts.first, let lo = Self.paceSeconds(String(first)) else { return nil }
-        if parts.count == 1 { return (lo - 15, lo + 15) }
-        guard parts.count == 2, let hi = Self.paceSeconds(String(parts[1])) else { return nil }
-        return (min(lo, hi), max(lo, hi))
-    }
-
-    private static func paceSeconds(_ s: String) -> Double? {
-        let bits = s.trimmingCharacters(in: .whitespaces).split(separator: ":")
-        guard bits.count == 2, let m = Double(bits[0]), let sec = Double(bits[1]) else { return nil }
-        return m * 60 + sec
+        guard let range = WorkoutStepTarget(text: paceText).paceRange else { return nil }
+        return range.min == range.max ? (range.min - 15, range.max + 15) : range
     }
 
     var displayLabel: String {
@@ -44,6 +30,57 @@ struct IntervalSegment: Equatable {
     }
 }
 
+/// Display the prescription itself, without the tolerance used by live pace guidance.
+struct WorkoutStepTarget {
+    let text: String
+
+    /// Retain explicit effort when the plan summary contains only a generic zone name.
+    static func plannedText(summary: String?, details: String?) -> String? {
+        if let summary, WorkoutStepTarget(text: summary).paceRange != nil { return summary }
+        if let details,
+           let regex = try? NSRegularExpression(pattern: #"(?i)\bRPE\s*\d+(?:\s*[-\x{2013}\x{2014}]\s*\d+)?"#),
+           let match = regex.firstMatch(in: details, range: NSRange(details.startIndex..., in: details)),
+           let range = Range(match.range, in: details) { return String(details[range]) }
+        return summary
+    }
+
+    var paceRange: (min: Double, max: Double)? {
+        let pattern = #"(?<![\d:])(\d{1,2}):([0-5]\d)(?:\s*[-\x{2013}\x{2014}]\s*(\d{1,2}):([0-5]\d))?(?![\d:])"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
+        func number(_ index: Int) -> Double? {
+            Range(match.range(at: index), in: text).flatMap { Double(text[$0]) }
+        }
+        guard let minutes = number(1), let seconds = number(2) else { return nil }
+        let first = minutes * 60 + seconds
+        let last = number(3).map { $0 * 60 + (number(4) ?? 0) } ?? first
+        guard first > 0, last > 0 else { return nil }
+        return (min(first, last), max(first, last))
+    }
+
+    var pace: String? {
+        guard let range = paceRange else { return nil }
+        func format(_ value: Double) -> String {
+            let seconds = Int(value.rounded())
+            return String(format: "%d:%02d", seconds / 60, seconds % 60)
+        }
+        return (range.min == range.max ? format(range.min) : "\(format(range.min))-\(format(range.max))") + " min/km"
+    }
+
+    var speed: String? {
+        guard let range = paceRange else { return nil }
+        let slow = 3600 / range.max
+        let fast = 3600 / range.min
+        return (range.min == range.max ? String(format: "%.1f", fast) : String(format: "%.1f-%.1f", slow, fast)) + " km/h"
+    }
+
+    var display: String {
+        if let speed, let pace { return "\(speed) | \(pace)" }
+        let effort = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return effort.isEmpty ? "Run by feel" : effort
+    }
+}
+
 /// Parses coach prose like:
 ///   Warm-up: 2.5 km at 6:00–6:30/km
 ///   Main set: 10 × 1 min at roughly 4:45–5:00/km effort (RPE 7) with 1 min easy float between
@@ -53,12 +90,64 @@ struct IntervalSegment: Equatable {
 enum IntervalWorkoutParser {
 
     static func parse(_ details: String?) -> [IntervalSegment] {
+        let steps = explicitSteps(details)
+        if !steps.isEmpty { return steps }
+        return parseRepeats(details)
+    }
+
+    /// Read ordered, labeled steps, including effort-only time trials and MP blocks.
+    /// Reject the whole structure if any labeled step is unreadable.
+    private static func explicitSteps(_ details: String?) -> [IntervalSegment] {
+        guard let details else { return [] }
+        let text = details.replacingOccurrences(of: "\\n", with: "\n")
+        let label = #"(?i)\b(warm[-\s\x{2013}]?up|cool[-\s\x{2013}]?down|main set|time trial|tempo|threshold|MP(?: block)?|easy(?: run)?|recovery)\s*:\s*"#
+        guard let regex = try? NSRegularExpression(pattern: label) else { return [] }
+        let matches = regex.matches(in: text, range: NSRange(text.startIndex..., in: text))
+        guard !matches.isEmpty else { return [] }
+        var result: [IntervalSegment] = []
+        for (index, match) in matches.enumerated() {
+            let end = index + 1 < matches.count ? matches[index + 1].range.location : (text as NSString).length
+            let body = (text as NSString).substring(with: NSRange(location: NSMaxRange(match.range), length: end - NSMaxRange(match.range)))
+                .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ";.")))
+            let name = (text as NSString).substring(with: match.range(at: 1)).lowercased()
+            let kind: IntervalSegment.Kind
+            if name.hasPrefix("warm") { kind = .warmup }
+            else if name.hasPrefix("cool") { kind = .cooldown }
+            else if name == "recovery" { kind = .float(rep: 1, of: 1) }
+            else { kind = .work(rep: 1, of: 1) }
+            if (kind == .warmup || kind == .cooldown),
+               firstMatch(in: body, pattern: #"\d+\s*[×x]\s*\d"#) != nil { return [] }
+            let reps = parseRepeats(body)
+            if !reps.isEmpty {
+                result.append(contentsOf: reps)
+                continue
+            }
+            // Do not turn an unreadable repeat prescription into one continuous step.
+            if firstMatch(in: body, pattern: #"\d+\s*[×x]\s*\d"#) != nil { return [] }
+            guard let phase = firstMatch(in: body, pattern:
+                #"^(\d+(?:\.\d+)?)\s*(minutes?|mins?|seconds?|secs?|km|metres?|meters?|m|s)\b\s*(.*)$"#),
+                  let value = measurement(phase[1], phase[2].lowercased()) else { return [] }
+            var target = phase[3].trimmingCharacters(in: .whitespacesAndNewlines)
+            target = target.replacingOccurrences(of: #"^(?:continuous|steady|tempo)\s*"#, with: "", options: .regularExpression)
+                .replacingOccurrences(of: #"^(?:at|@)\s*"#, with: "", options: .regularExpression)
+            if let pace = firstMatch(in: target, pattern: #"(\d{1,2}:[0-5]\d(?:\s*[-\x{2013}\x{2014}]\s*\d{1,2}:[0-5]\d)?)"#) {
+                target = pace[1]
+            }
+            if target.isEmpty { target = kind == .warmup || kind == .cooldown ? "easy" : "Run by feel" }
+            result.append(IntervalSegment(kind: kind, durationSec: value.seconds, distanceKm: value.km, paceText: target))
+        }
+        return result
+    }
+
+    private static func parseRepeats(_ details: String?) -> [IntervalSegment] {
         guard let details, !details.isEmpty else { return [] }
+        if let regex = try? NSRegularExpression(pattern: #"(?i)\b(?:main set|time trial|tempo|threshold|MP(?: block)?|easy(?: run)?)\s*:"#),
+           regex.numberOfMatches(in: details, range: NSRange(details.startIndex..., in: details)) > 1 { return [] }
         let text = details.lowercased()
             .replacingOccurrences(of: "-", with: "–")
             .replacingOccurrences(of: "—", with: "–")
         let amount = #"(\d+(?:\.\d+)?)\s*(minutes?|mins?|seconds?|secs?|km|metres?|meters?|m|s)\b"#
-        let pace = #"(\d{1,2}:\d{2}(?:\s*–\s*\d{1,2}:\d{2})?)"#
+        let pace = #"(\d{1,2}:\d{2}(?:\s*–\s*\d{1,2}:\d{2})?|rpe\s*\d+(?:\s*–\s*\d+)?|(?:easy|recovery|marathon|threshold|tempo|race|hard|steady|all[– ]out)(?:\s+(?:pace|effort))?)"#
         let approx = #"\s*(?:at|@)\s*(?:roughly\s*|about\s*|approximately\s*)?"#
         let repeated = firstMatch(in: text, pattern: #"(\d+)\s*[×x]\s*"# + amount + approx + pace)
         // Continuous tempo: "Main set: 6 km continuous at 5:00/km" is one work block.

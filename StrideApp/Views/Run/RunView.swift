@@ -216,14 +216,6 @@ struct RunView: View {
         }.allowsHitTesting(false)
     }
 
-    private var indoorTargetPace: String {
-        guard let fast = viewModel.targetPaceMinSec, let slow = viewModel.targetPaceMaxSec else {
-            if viewModel.isStrideWorkout && isWorkPhase { return "STRIDE EFFORT" }
-            return viewModel.isPlannedRun ? "NO SET PACE" : "YOUR PACE"
-        }
-        return "\(formatPaceSeconds(fast))-\(formatPaceSeconds(slow))"
-    }
-
     private var indoorWorkoutTitle: String {
         let title = (viewModel.plannedWorkoutTitle ?? "FREE RUN")
             .replacingOccurrences(of: " with ", with: " w/ ", options: .caseInsensitive)
@@ -232,28 +224,37 @@ struct RunView: View {
     }
 
     private var indoorTargetRow: some View {
-        Group {
-            if let direction = speedGuidanceDirection {
-                Text("\(direction) \(indoorTargetPace) PACE | \(speedGuidanceCountdown)")
+        VStack(spacing: 5) {
+            targetPrescription(viewModel.currentStepTarget, color: .black)
+            if let range = currentHeartRateTarget {
+                Text("HR \(range.lowerBound)-\(range.upperBound)")
                     .font(.runEyebrow(14))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            } else {
-                HStack(spacing: 7) {
-                    Text("TARGET").foregroundStyle(.black.opacity(0.78))
-                    Text(indoorTargetPace)
-                    if let range = currentHeartRateTarget {
-                        Text("|").foregroundStyle(.black.opacity(0.5))
-                        Text("HR \(range.lowerBound)-\(range.upperBound)")
-                            .foregroundStyle(Color.heartRatePink)
-                    }
-                }
-                .font(.runEyebrow(14))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                    .foregroundStyle(Color.heartRatePink)
+            }
+            if let remaining = viewModel.currentStepRemaining {
+                Text(remaining).font(.runEyebrow(14))
+            }
+            if let next = viewModel.nextStepPreview {
+                Text(next).font(.inter(size: 12)).multilineTextAlignment(.center)
+            }
+            if let direction = speedGuidanceDirection {
+                Text("\(direction) | \(speedGuidanceCountdown)").font(.runEyebrow(14))
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private func targetPrescription(_ target: WorkoutStepTarget, color: Color) -> some View {
+        VStack(spacing: 2) {
+            Text(target.speed.map { "TARGET \($0)" } ?? "TARGET EFFORT")
+                .font(.barlowCondensed(size: 28, weight: .semibold))
+                .lineLimit(1).minimumScaleFactor(0.7)
+            Text(target.pace ?? target.display)
+                .font(.inter(size: 17, weight: .semibold))
+                .multilineTextAlignment(.center)
+        }
+        .foregroundStyle(color)
+        .accessibilityElement(children: .combine)
     }
 
     private var speedGuidanceDirection: String? {
@@ -351,6 +352,13 @@ struct RunView: View {
                             }
                         }
 
+                        if let remaining = viewModel.currentStepRemaining {
+                            Text(remaining)
+                                .font(.inter(size: 15, weight: .medium))
+                                .foregroundStyle(intervalFg)
+                        }
+                        targetPrescription(viewModel.currentStepTarget, color: intervalFg)
+
                         VStack(spacing: 4) {
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                 Text(viewModel.currentPace)
@@ -362,11 +370,6 @@ struct RunView: View {
                                     .foregroundColor(intervalFgSoft)
                             }
                             HStack(spacing: 10) {
-                                Text(viewModel.isStrideWorkout ? "Fast, relaxed, about 80% effort. Build smoothly." :
-                                     (segment.paceText == "easy" ? "Easy recovery" : "Target \(segment.paceText)"))
-                                    .font(.inter(size: 20, weight: .semibold))
-                                    .foregroundColor(intervalFgSoft)
-                                    .multilineTextAlignment(.center)
                                 if segment.paceBounds != nil, !viewModel.paceZone.statusText.isEmpty {
                                     Text(viewModel.paceZone.statusText)
                                         .font(.inter(size: 15, weight: .bold))
@@ -394,8 +397,8 @@ struct RunView: View {
                         targetBandColor: isWorkPhase ? .white : .blue
                     )
 
-                    if !viewModel.intervalComplete, let next = viewModel.nextIntervalSegment {
-                        Text("Next: \(nextLabel(next))")
+                    if let next = viewModel.nextStepPreview {
+                        Text(next)
                             .font(.inter(size: 15, weight: .medium))
                             .foregroundColor(intervalFgSoft)
                             .multilineTextAlignment(.center)
@@ -462,23 +465,6 @@ struct RunView: View {
         let bounds = band.split(separator: "–").compactMap { Int($0) }
         guard bounds.count == 2, bounds[0] <= bounds[1] else { return nil }
         return bounds[0]...bounds[1]
-    }
-
-    private func nextLabel(_ segment: IntervalSegment) -> String {
-        switch segment.kind {
-        case .warmup: return "warm-up"
-        case .work(let rep, let of):
-            let dur = segment.durationSec.map { formatCountdownShort($0) }
-                ?? segment.distanceKm.map { String(format: "%g km", $0) } ?? ""
-            return "rep \(rep)/\(of) — \(dur) at \(segment.paceText)"
-        case .float:
-            let dur = segment.durationSec.map { formatCountdownShort($0) }
-                ?? segment.distanceKm.map { String(format: "%g km", $0) } ?? ""
-            return "\(dur) recovery"
-        case .cooldown:
-            let km = segment.distanceKm.map { String(format: "%.1f", $0) } ?? ""
-            return "\(km) km cool-down"
-        }
     }
 
     private func formatCountdownShort(_ seconds: Double) -> String {

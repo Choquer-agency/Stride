@@ -321,6 +321,56 @@ class RunViewModel: ObservableObject {
         return intervalSegments[next]
     }
 
+    /// Resolve display targets from the active prescription, never from guidance tolerances.
+    var currentStepTarget: WorkoutStepTarget {
+        if isIntervalWorkout, !intervalComplete, let segment = currentIntervalSegment {
+            return stepTarget(segment)
+        }
+        if !progressionSegments.isEmpty {
+            return stepTarget(progressionSegments[progressionIndex])
+        }
+        return WorkoutStepTarget(text: targetPaceDescription ?? (isPlannedRun ? "Run by feel" : "Your pace"))
+    }
+
+    func stepTarget(_ segment: IntervalSegment) -> WorkoutStepTarget {
+        if isStrideWorkout, segment.paceText == "easy", let plannedPaceDescription {
+            return WorkoutStepTarget(text: plannedPaceDescription)
+        }
+        return WorkoutStepTarget(text: segment.paceText)
+    }
+
+    var currentStepRemaining: String? {
+        if isIntervalWorkout, !intervalComplete, let step = currentIntervalSegment {
+            if step.durationSec != nil {
+                let seconds = Int(ceil(intervalPhaseRemaining))
+                return String(format: "%d:%02d left in step", seconds / 60, seconds % 60)
+            }
+            if let km = step.distanceKm {
+                return String(format: "%.2f km left in step", max(0, km - intervalPhaseDistanceDone))
+            }
+        }
+        if !progressionSegments.isEmpty {
+            let boundary = progressionSegments.prefix(progressionIndex + 1).reduce(0) { $0 + ($1.distanceKm ?? 0) }
+            return String(format: "%.2f km left in step", max(0, boundary - distance))
+        }
+        if let km = targetDistanceKm { return String(format: "%.2f km to go", max(0, km - distance)) }
+        if let remaining = remainingTimeSeconds {
+            let seconds = Int(ceil(remaining))
+            return String(format: "%d:%02d to go", seconds / 60, seconds % 60)
+        }
+        return nil
+    }
+
+    var nextStepPreview: String? {
+        let next: IntervalSegment?
+        if isIntervalWorkout { next = intervalComplete ? nil : nextIntervalSegment }
+        else { next = progressionIndex + 1 < progressionSegments.count ? progressionSegments[progressionIndex + 1] : nil }
+        guard let next else { return nil }
+        let amount = next.distanceKm.map { String(format: "%g km", $0) }
+            ?? next.durationSec.map { String(format: "%g sec", $0) } ?? ""
+        return "Next: \(next.displayLabel) - \(amount) - \(stepTarget(next).display)"
+    }
+
     // MARK: - Pace Zone & Progress (live target comparison)
     @Published var targetPaceMinSec: Double?     // faster boundary (lower sec/km)
     @Published var targetPaceMaxSec: Double?     // slower boundary (higher sec/km)
@@ -608,7 +658,7 @@ class RunViewModel: ObservableObject {
         plannedWorkoutType = workout.workoutType
         targetDistanceKm = workout.distanceKm
         plannedPaceDescription = workout.paceDescription
-        targetPaceDescription = workout.paceDescription
+        targetPaceDescription = WorkoutStepTarget.plannedText(summary: workout.paceDescription, details: workout.details)
         targetDurationMinutes = workout.durationMinutes
 
         pacePhaseAnnouncement = nil
@@ -638,6 +688,8 @@ class RunViewModel: ObservableObject {
             intervalPhaseRemaining = first.durationSec ?? 0
         }
 
+        targetPaceMinSec = nil
+        targetPaceMaxSec = nil
         // Parse pace range for lane guidance
         if let range = RunScoringService.parsePaceRange(workout.paceDescription) {
             if range.min == range.max {
@@ -652,6 +704,7 @@ class RunViewModel: ObservableObject {
         basePaceMin = targetPaceMinSec
         basePaceMax = targetPaceMaxSec
         if let first = intervalSegments.first { applyIntervalPace(first) }
+        if !intervalSegments.isEmpty { progressionSegments = [] }
         if let first = progressionSegments.first {
             applyIntervalPace(first)
             targetPaceDescription = first.paceText
@@ -1631,6 +1684,7 @@ class RunViewModel: ObservableObject {
         } else {
             intervalComplete = true
             if isStrideWorkout {
+                targetPaceDescription = plannedPaceDescription
                 targetPaceMinSec = basePaceMin
                 targetPaceMaxSec = basePaceMax
             }
@@ -1640,6 +1694,7 @@ class RunViewModel: ObservableObject {
     private func applyIntervalPace(_ segment: IntervalSegment) {
         resetPaceNudge()
         // Every phase owns its target, including warm-up, recovery and cool-down.
+        targetPaceDescription = segment.paceText
         let bounds = segment.paceBounds
         let usesEasyTarget: Bool
         if case .work = segment.kind { usesEasyTarget = false }

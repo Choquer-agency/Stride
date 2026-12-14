@@ -67,15 +67,70 @@ final class Engine {
     enum Zone { case noTarget }
     var paceZone = Zone.noTarget
     var paceGuidanceStartedAt: Double?
+    func resetPaceNudge() {}
+    var remainingTimeSeconds: Double?
     var isPlannedRun = true, workoutCompleted = false
     var targetDistanceKm: Double?, targetDurationMinutes: Int?, plannedPaceDescription: String?
 '''
-for signature in ['var stridePreparationCountdown:', 'var strideApproachMeters:', 'var secondsToNextStride:',
+for signature in ['var currentStepTarget:', 'func stepTarget(', 'var currentStepRemaining:', 'var nextStepPreview:', 'var stridePreparationCountdown:', 'var strideApproachMeters:', 'var secondsToNextStride:',
                   'private func updateProgressionPace()', 'private func updateIntervalEngine()',
                   'private func capturedStep(', 'private func capturedSteps()', 'private func advanceIntervalSegment()', 'private func applyIntervalPace(']:
     code += "\n" + method(signature) + "\n"
 code += '''
 }
+// Display exact prescriptions, with ordered speed ranges and effort fallbacks.
+assert(WorkoutStepTarget.plannedText(summary: "Easy", details: "8 km at RPE 3-4") == "RPE 3-4")
+assert(WorkoutStepTarget.plannedText(summary: "6:00/km", details: "RPE 3") == "6:00/km")
+assert(WorkoutStepTarget.plannedText(summary: nil, details: "10 km at RPE 8") == "RPE 8")
+assert(WorkoutStepTarget(text: "5:00/km").display == "12.0 km/h | 5:00 min/km")
+assert(WorkoutStepTarget(text: "6:00-6:30/km").speed == "9.2-10.0 km/h")
+assert(WorkoutStepTarget(text: "6:30-6:00 per km").pace == "6:00-6:30 min/km")
+assert(WorkoutStepTarget(text: "5:59/km").speed == "10.0 km/h")
+assert(WorkoutStepTarget(text: "RPE 7-8").display == "RPE 7-8")
+assert(WorkoutStepTarget(text: "easy").speed == nil)
+assert(WorkoutStepTarget(text: "").display == "Run by feel")
+assert(WorkoutStepTarget(text: "0:00").speed == nil)
+assert(WorkoutStepTarget(text: "5:99/km").pace == nil)
+let pacedTrial = IntervalWorkoutParser.parse("Warm-up: 2 km at 6:00-6:30/km; Main set: 10 km time trial at 4:45-5:00/km (RPE 8); Cool-down: 1 km at 6:30/km")
+assert(pacedTrial.count == 3 && pacedTrial[1].distanceKm == 10)
+assert(WorkoutStepTarget(text: pacedTrial[1].paceText).display == "12.0-12.6 km/h | 4:45-5:00 min/km")
+let trial = IntervalWorkoutParser.parse("Warm-up: 2 km at 6:00-6:30/km; Time trial: 10 km at RPE 8-9; Cool-down: 1 km at 6:30/km")
+assert(trial.count == 3 && trial[1].distanceKm == 10)
+assert(WorkoutStepTarget(text: trial[1].paceText).display == "RPE 8-9")
+let blocks = IntervalWorkoutParser.parse("Easy: 3 km at 6:00-6:30/km; MP block: 5 km at 5:00/km; Recovery: 2 min at RPE 2; Threshold: 10 min at 4:45/km; Cool-down: 1 km easy")
+assert(blocks.count == 5 && blocks[2].durationSec == 120)
+assert(WorkoutStepTarget(text: blocks[1].paceText).speed == "12.0 km/h")
+let effortReps = IntervalWorkoutParser.parse("Warm-up: 5 min at RPE 2; Main set: 3 x 2 min at RPE 7 with 1 min jog at RPE 2; Cool-down: 5 min at RPE 2")
+assert(effortReps.count == 7 && effortReps[1].paceText == "rpe 7" && effortReps[2].paceText == "rpe 2")
+let displayEngine = Engine()
+displayEngine.intervalSegments = trial
+displayEngine.intervalPhaseDistanceDone = 0.5
+assert(displayEngine.currentStepTarget.speed == "9.2-10.0 km/h")
+assert(displayEngine.currentStepRemaining == "1.50 km left in step")
+assert(displayEngine.nextStepPreview?.contains("RPE 8-9") == true)
+displayEngine.advanceIntervalSegment()
+assert(displayEngine.currentStepTarget.display == "RPE 8-9")
+assert(displayEngine.targetPaceDescription == trial[1].paceText)
+assert(displayEngine.targetPaceMinSec == nil && displayEngine.targetPaceMaxSec == nil)
+assert(displayEngine.currentStepRemaining == "10.00 km left in step")
+assert(displayEngine.nextStepPreview?.contains("9.2 km/h") == true)
+displayEngine.advanceIntervalSegment()
+assert(displayEngine.currentStepTarget.speed == "9.2 km/h")
+assert(displayEngine.nextStepPreview == nil)
+let timedDisplay = Engine()
+timedDisplay.intervalSegments = effortReps
+timedDisplay.intervalPhaseRemaining = 61
+assert(timedDisplay.currentStepRemaining == "1:01 left in step")
+let steadyDisplay = Engine()
+steadyDisplay.targetPaceDescription = "6:00-6:30/km"
+steadyDisplay.targetDistanceKm = 5
+steadyDisplay.distance = 2
+assert(steadyDisplay.currentStepTarget.speed == "9.2-10.0 km/h")
+assert(steadyDisplay.currentStepRemaining == "3.00 km to go")
+steadyDisplay.progressionSegments = blocks.filter { $0.distanceKm != nil }
+steadyDisplay.progressionIndex = 1
+assert(steadyDisplay.currentStepTarget.speed == "12.0 km/h")
+assert(steadyDisplay.currentStepRemaining == "6.00 km left in step")
 let strides = IntervalWorkoutParser.strides("6 km with 4 × 20 sec strides included in the final 2 km", totalKm: 6, easyPace: "6:00–6:30")
 assert(strides.count == 12 && strides[0].distanceKm == 4)
 assert(strides[0].paceBounds?.min == 360 && strides[0].paceBounds?.max == 390)
