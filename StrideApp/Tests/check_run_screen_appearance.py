@@ -12,7 +12,7 @@ def declaration(file, signature):
     while depth:
         depth += (source[end] == '{') - (source[end] == '}')
         end += 1
-    return source[start:end].replace('private var', 'var')
+    return source[start:end].replace('private var', 'var').replace('private func', 'func')
 
 code = '''import SwiftUI
 import Charts
@@ -36,6 +36,7 @@ struct RunSpeedSample { let t: Double; let kmh: Double }
 '''
 code += (root/'Views/Run/Components/PaceBandGraphView.swift').read_text()
 code += (root/'Views/Run/Components/HeartRateGraphView.swift').read_text().split('struct RunReviewCharts:')[0]
+code += (root/'Services/IntervalWorkoutParser.swift').read_text()
 code += '''
 enum Kind { case warmup, work, float, cooldown }
 struct Segment { let kind: Kind }
@@ -44,14 +45,24 @@ struct Model {
     var currentIntervalSegment: Segment? = nil
     var isPaused = false
     var isIntervalWorkout = false
+    var currentStepTarget = WorkoutStepTarget(text: "6:00-6:30/km")
+    var currentStepRemaining: String? = "1.50 km left in step"
+    var nextStepPreview: String? = "Next: REP 1 OF 1 - 10 km - RPE 8"
 }
 struct Harness {
     var viewModel = Model()
+    var currentHeartRateTarget: ClosedRange<Int>? { 120...140 }
+    var speedGuidanceDirection: String? { nil }
+    var speedGuidanceCountdown: String { "10M" }
 '''
-for signature in ['private var isWorkPhase:', 'private var intervalFg:', 'private var backdropColor:']:
+for signature in ['private var isWorkPhase:', 'private var intervalFg:', 'private var backdropColor:',
+                  'private var indoorTargetRow:', 'private func targetPrescription(']:
     code += declaration('Views/Run/RunView.swift', signature) + '\n'
 code += '''}
 var h = Harness()
+_ = h.indoorTargetRow
+_ = h.targetPrescription(WorkoutStepTarget(text: "5:00/km"), color: .white)
+_ = h.targetPrescription(WorkoutStepTarget(text: "RPE 7-8"), color: .black)
 for _ in [RunLobbyAppearance.black, .white, .red] {
     h.viewModel = Model()
     assert(h.backdropColor == .white && h.intervalFg == .black)
