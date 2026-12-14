@@ -146,3 +146,16 @@ curl -sS -D - -X POST https://stridecoach.app/token
 ```
 
 Then reconnect the coach using its OAuth browser flow, approve on the Stride page, and verify `get_active_plan`, `get_run`, and `replace_in_plan` load (exercise writes only with an intended edit). Repeat discovery and sign-in using the same registered client after a Railway restart to verify production database persistence. If DCR still returns 404, compare the client's requested URL with `registration_endpoint`, confirm the deployed commit and domain routing in Railway, and check request status logs without logging authorization headers, consent forms, codes, or token responses. A 503 indicates the agent token is not configured; a token `invalid_client` indicates missing or mismatched registration credentials. Reapprove after deliberate agent-token rotation.
+
+
+### Verification on December 14, 2026
+
+At main commit `9187320`, the 14 focused agent MCP/OAuth tests passed, including three subtests. Live checks against `https://stridecoach.app` confirmed:
+
+- All 12 documented well-known discovery variants returned HTTP 200, advertising the public HTTPS authorization, registration and token endpoints.
+- Unauthenticated POST requests to both `/mcp` and `/mcp/` returned HTTP 401 with the correct resource-metadata challenge and no redirect.
+- Dynamic client registration at `/register` returned HTTP 201 and a client ID. The reported registration HTTP 404 was not reproduced.
+
+Issue #17 remains pending an authenticated Grok reconnection and real tool calls. This verification session had no agent credential, and Railway CLI authentication was unavailable. No production restart, token rotation, authenticated write, or plan edit was performed. Local OAuth tests cover database-backed registration persistence and the authorization flow; they do not establish that Grok's existing authorization works. Reconnect Grok through its OAuth flow and verify `get_active_plan` and `get_run`; exercise `replace_in_plan` only for an intended plan edit.
+
+Issue #16's production Swift state-machine regression passed for 20/45-second escalation, speed adjustments, on-target recovery, dismissal, segment changes, warm-up/cool-down/recovery exclusions, missing data, noise and settings. The engine, overlay and settings files are included in the checked-in Xcode application target, with modifiers on indoor and outdoor run views. Hardware verification requires installing the current main build.
